@@ -8,6 +8,16 @@ XPBoostDB = XPBoostDB or {
     minimapPos = 45
 }
 
+-- Safe Item Count function for modern WoW Lua API
+local function SafeGetItemCount(itemID)
+    if C_Item and C_Item.GetItemCount then
+        return C_Item.GetItemCount(itemID, true) or 0
+    elseif GetItemCount then
+        return GetItemCount(itemID, true) or 0
+    end
+    return 0
+end
+
 -- Exclusive quests group (Fortify the Runestones)
 local RUNESTONE_QUESTS = { 90574, 90573, 90576, 90575 }
 
@@ -78,7 +88,7 @@ if clientLocale == "ruRU" then
     L["READY_XP"] = "Готово XP: +%s"
     L["WAYPOINT_SET"] = "|cff00ff00[XP Boost]|r Точка маршрута установлена: /way #%d %.2f %.2f"
     L["WAYPOINT_SET_QUEST"] = "|cff00ff00[XP Boost]|r Точка маршрута установлена (%s): /way #%d %.2f %.2f"
-    L["TOOLTIP_TITLE"] = "Отслеживание XP Boost"
+    L["TOOLTIP_TITLE"] = "XP Boost Tracker"
     L["TOOLTIP_TOGGLE"] = "ЛКМ: открыть/закрыть окно"
     L["TOOLTIP_DRAG"] = "Зажмите для перемещения иконки"
 
@@ -743,7 +753,7 @@ function UI:Update()
     if b2 then
         self.Buffs[2].status:SetText(L["ACTIVE"])
     else
-        local hasItem = (C_Item and C_Item.GetItemCount) and (C_Item.GetItemCount(239142, true) > 0) or (GetItemCount(239142, true) > 0)
+        local hasItem = SafeGetItemCount(239142) > 0
         self.Buffs[2].status:SetText(hasItem and L["HAS_ITEM"] or L["NO"])
     end
 
