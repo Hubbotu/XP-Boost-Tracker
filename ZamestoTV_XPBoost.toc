@@ -4,7 +4,7 @@
 ## Notes-ruRU: Помощник в прокачке, призванный помочь вам максимально эффективно достичь 90-го уровня
 ## Author: ZamestoTV
 ## IconTexture: Interface\AddOns\ZamestoTV_XPBoost\Icons\goblin
-## Version: 1.7.4
+## Version: 1.8.0
 ## SavedVariablesPerCharacter: XPBoostDB
 
 ## Category-enUS: Addons ZamestoTV

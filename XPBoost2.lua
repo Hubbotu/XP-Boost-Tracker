@@ -12,10 +12,237 @@ XPBoostDB = XPBoostDB or {
 local RUNESTONE_QUESTS = { 90574, 90573, 90576, 90575 }
 
 ---------------------------------------------------------
+-- LOCALIZATION ENGINE
+---------------------------------------------------------
+local clientLocale = GetLocale()
+
+local L = {
+    -- Fallback / English
+    ["TAG"] = "delver's call",
+    ["KEY_ITEM"] = "Personal Key to the Arcantina",
+    ["TRAVEL_ITEM"] = "Dundun's Abundant Travel Method",
+    ["FORTIFY_QUEST"] = "Fortify the Runestones",
+    ["STEP"] = "Step",
+    ["NEXT_STEP"] = "Next step",
+    ["PREV_STEP"] = "Prev step",
+    ["PIN"] = "Pin",
+    ["MAP"] = "Map",
+    ["ACCEPT_QUEST"] = "Accept quest «|cffffd100%s|r»",
+    ["QUEST_PREFIX"] = "Quest #",
+    ["CHARACTER"] = "Character",
+    ["LOCATION"] = "Location",
+    ["UNKNOWN"] = "Unknown",
+    ["CITY"] = "city",
+    ["ACTIVE"] = "|cff00ff00ACTIVE|r",
+    ["NO"] = "|cffff0000NO|r",
+    ["NO_CITY"] = "|cffff0000NO\n(city)|r",
+    ["HAS_ITEM"] = "|cffffd100HAS ITEM|r",
+    ["CLOSED"] = "|cff808080Closed|r",
+    ["QUESTS_SUMMARY"] = "Quests: %d (Available:%d | Ready:%d | Completed:%d)",
+    ["READY_XP"] = "Ready XP: +%s",
+    ["WAYPOINT_SET"] = "|cff00ff00[XP Boost]|r Waypoint set: /way #%d %.2f %.2f",
+    ["WAYPOINT_SET_QUEST"] = "|cff00ff00[XP Boost]|r Waypoint set (%s): /way #%d %.2f %.2f",
+    ["TOOLTIP_TITLE"] = "XP Boost Tracker",
+    ["TOOLTIP_TOGGLE"] = "Left-Click to toggle window",
+    ["TOOLTIP_DRAG"] = "Drag to move icon",
+
+    -- Steps texts
+    ["STEP_1_TEXT"] = "Set Hearthstone to the inn.",
+    ["STEP_4_TEXT"] = "Use Hearthstone to Silvermoon City.",
+    ["STEP_5_TEXT"] = "Fly to Eversong Woods.",
+    ["STEP_7_TEXT"] = "Flight to Zul'Aman:",
+    ["STEP_8_TEXT"] = "Use toy %s\nand teleport to Harandar.",
+    ["STEP_10_TEXT"] = "Harandar:",
+    ["STEP_11_TEXT"] = "Use the portal to Voidstorm.",
+    ["STEP_13_TEXT"] = "Use toy %s.",
+    ["STEP_14_TEXT"] = "Enable War Mode and turn in all quests!"
+}
+
+if clientLocale == "ruRU" then
+    L["TAG"] = "вызов в вылазку"
+    L["KEY_ITEM"] = "Собственный ключ от Тайной таверны"
+    L["TRAVEL_ITEM"] = "Изобильный способ перемещения Дандана"
+    L["FORTIFY_QUEST"] = "Укрепление рунных камней"
+    L["STEP"] = "Шаг"
+    L["NEXT_STEP"] = "Шаг вперед"
+    L["PREV_STEP"] = "Шаг назад"
+    L["PIN"] = "Метка"
+    L["MAP"] = "Карта"
+    L["ACCEPT_QUEST"] = "Взять задание «|cffffd100%s|r»"
+    L["QUEST_PREFIX"] = "Задание #"
+    L["CHARACTER"] = "Персонаж"
+    L["LOCATION"] = "Локация"
+    L["UNKNOWN"] = "Неизвестно"
+    L["CITY"] = "город"
+    L["QUESTS_SUMMARY"] = "Задания: %d (Доступно:%d | Готово:%d | Завершено:%d)"
+    L["READY_XP"] = "Готово XP: +%s"
+    L["WAYPOINT_SET"] = "|cff00ff00[XP Boost]|r Точка маршрута установлена: /way #%d %.2f %.2f"
+    L["WAYPOINT_SET_QUEST"] = "|cff00ff00[XP Boost]|r Точка маршрута установлена (%s): /way #%d %.2f %.2f"
+    L["TOOLTIP_TITLE"] = "Отслеживание XP Boost"
+    L["TOOLTIP_TOGGLE"] = "ЛКМ: открыть/закрыть окно"
+    L["TOOLTIP_DRAG"] = "Зажмите для перемещения иконки"
+
+    L["STEP_1_TEXT"] = "Зафиксируйте камень возвращения в таверне."
+    L["STEP_4_TEXT"] = "Используйте камень возвращения в Луносвет."
+    L["STEP_5_TEXT"] = "Летите в Леса Вечной Песни."
+    L["STEP_7_TEXT"] = "Перелет в Зул'Аман:"
+    L["STEP_8_TEXT"] = "Используйте игрушку %s\nи телепортируйтесь в Харандар."
+    L["STEP_10_TEXT"] = "Харандар:"
+    L["STEP_11_TEXT"] = "Используйте портал в Бурю Бездны."
+    L["STEP_13_TEXT"] = "Используйте игрушку %s."
+    L["STEP_14_TEXT"] = "Включите режим войны и сдайте все задания!"
+
+elseif clientLocale == "deDE" then
+    L["TAG"] = "ruf des tiefenforschers"
+    L["KEY_ITEM"] = "Persönlicher Schlüssel zur Arkantine"
+    L["TRAVEL_ITEM"] = "Dunduns Überflussreisemethode"
+    L["FORTIFY_QUEST"] = "Stärkung der Runensteine"
+    L["STEP"] = "Schritt"
+    L["NEXT_STEP"] = "Nächster Schritt"
+    L["PREV_STEP"] = "Vorheriger Schritt"
+    L["PIN"] = "Pin"
+    L["MAP"] = "Karte"
+    L["ACCEPT_QUEST"] = "Quest annehmen «|cffffd100%s|r»"
+    L["QUEST_PREFIX"] = "Quest #"
+    L["CHARACTER"] = "Charakter"
+    L["LOCATION"] = "Ort"
+    L["UNKNOWN"] = "Unbekannt"
+    L["CITY"] = "Stadt"
+    L["QUESTS_SUMMARY"] = "Quests: %d (Verfügbar:%d | Bereit:%d | Abgeschlossen:%d)"
+    L["READY_XP"] = "Bereit EP: +%s"
+
+    L["STEP_1_TEXT"] = "Setzt Euren Ruhestein im Gasthaus."
+    L["STEP_4_TEXT"] = "Nutzt den Ruhestein nach Silbermond."
+    L["STEP_5_TEXT"] = "Fliegt zum Immersangwald."
+    L["STEP_7_TEXT"] = "Flug nach Zul'Aman:"
+    L["STEP_8_TEXT"] = "Benutzt das Spielzeug %s\nund teleportiert euch nach Harandar."
+    L["STEP_10_TEXT"] = "Harandar:"
+    L["STEP_11_TEXT"] = "Nutzt das Portal zum Leerensturm."
+    L["STEP_13_TEXT"] = "Benutzt das Spielzeug %s."
+    L["STEP_14_TEXT"] = "Aktiviert den Kriegsmodus und gebt alle Quests ab!"
+
+elseif clientLocale == "esES" or clientLocale == "esMX" then
+    L["TAG"] = "llamada de explorador de profundidades"
+    L["KEY_ITEM"] = "Llave personal de la Arcantina"
+    L["TRAVEL_ITEM"] = "Método de viaje abundante de Dundun"
+    L["FORTIFY_QUEST"] = "Fortalecer las piedras rúnicas"
+    L["STEP"] = "Paso"
+    L["NEXT_STEP"] = "Siguiente paso"
+    L["PREV_STEP"] = "Paso anterior"
+    L["PIN"] = "Pin"
+    L["MAP"] = "Mapa"
+    L["ACCEPT_QUEST"] = "Aceptar misión «|cffffd100%s|r»"
+    L["QUEST_PREFIX"] = "Misión #"
+    L["CHARACTER"] = "Personaje"
+    L["LOCATION"] = "Ubicación"
+    L["UNKNOWN"] = "Desconocido"
+    L["CITY"] = "ciudad"
+    L["QUESTS_SUMMARY"] = "Misiones: %d (Disponibles:%d | Listas:%d | Completadas:%d)"
+    L["READY_XP"] = "PE listos: +%s"
+
+    L["STEP_1_TEXT"] = "Establece la piedra de hogar en la posada."
+    L["STEP_4_TEXT"] = "Usa la piedra de hogar a la Ciudad de Ciudad de Lucomansia."
+    L["STEP_5_TEXT"] = "Vuela a Bosque Canto Eterno."
+    L["STEP_7_TEXT"] = "Vuelo a Zul'Aman:"
+    L["STEP_8_TEXT"] = "Usa el juguete %s\ny teletranspórtate a Harandar."
+    L["STEP_10_TEXT"] = "Harandar:"
+    L["STEP_11_TEXT"] = "Usa el portal a Tormenta del Vacío."
+    L["STEP_13_TEXT"] = "Usa el juguete %s."
+    L["STEP_14_TEXT"] = "¡Activa el modo de guerra y entrega todas las misiones!"
+
+elseif clientLocale == "frFR" then
+    L["TAG"] = "appel du gouffre"
+    L["KEY_ITEM"] = "Clé personnelle de l’Arcantina"
+    L["TRAVEL_ITEM"] = "Mode de déplacement abondant de Dundun"
+    L["FORTIFY_QUEST"] = "Fortifier les pierres runiques"
+    L["STEP"] = "Étape"
+    L["NEXT_STEP"] = "Étape suivante"
+    L["PREV_STEP"] = "Étape précédente"
+    L["PIN"] = "Puce"
+    L["MAP"] = "Carte"
+    L["ACCEPT_QUEST"] = "Accepter la quête «|cffffd100%s|r»"
+    L["QUEST_PREFIX"] = "Quête #"
+    L["CHARACTER"] = "Personnage"
+    L["LOCATION"] = "Emplacement"
+    L["UNKNOWN"] = "Inconnu"
+    L["CITY"] = "ville"
+    L["QUESTS_SUMMARY"] = "Quêtes : %d (Disponibles : %d | Prêtes : %d | Terminées : %d)"
+    L["READY_XP"] = "XP prêt : +%s"
+
+    L["STEP_1_TEXT"] = "Fixez votre pierre d'foyer à l'auberge."
+    L["STEP_4_TEXT"] = "Utilisez votre pierre d'foyer pour Lune-d'Argent."
+    L["STEP_5_TEXT"] = "Volez vers Bois des Chants éternels."
+    L["STEP_7_TEXT"] = "Vol vers Zul'Aman :"
+    L["STEP_8_TEXT"] = "Utilisez le jouet %s\net téléportez-vous à Harandar."
+    L["STEP_10_TEXT"] = "Harandar :"
+    L["STEP_11_TEXT"] = "Utilisez le portail vers Tempête du Vide."
+    L["STEP_13_TEXT"] = "Utilisez le jouet %s."
+    L["STEP_14_TEXT"] = "Activez le mode Guerre et rendez toutes les quêtes !"
+
+elseif clientLocale == "itIT" then
+    L["TAG"] = "chiamata alla scorribanda"
+    L["KEY_ITEM"] = "Chiave Personale dell'Arcantina"
+    L["TRAVEL_ITEM"] = "Metodo di Viaggio Abbondante di Dundun"
+    L["FORTIFY_QUEST"] = "Rafforza le Pietre Runiche"
+    L["STEP"] = "Passo"
+    L["NEXT_STEP"] = "Passo successivo"
+    L["PREV_STEP"] = "Passo precedente"
+    L["PIN"] = "Pin"
+    L["MAP"] = "Mappa"
+    L["ACCEPT_QUEST"] = "Accetta la missione «|cffffd100%s|r»"
+    L["QUEST_PREFIX"] = "Missione #"
+    L["CHARACTER"] = "Personaggio"
+    L["LOCATION"] = "Posizione"
+    L["UNKNOWN"] = "Sconosciuto"
+    L["CITY"] = "città"
+    L["QUESTS_SUMMARY"] = "Missioni: %d (Disponibili:%d | Pronte:%d | Completate:%d)"
+    L["READY_XP"] = "XP pronti: +%s"
+
+    L["STEP_1_TEXT"] = "Imposta la Pietra del Ritorno alla locanda."
+    L["STEP_4_TEXT"] = "Usa la Pietra del Ritorno per Lunargenta."
+    L["STEP_5_TEXT"] = "Vola a Bossocanto Eterno."
+    L["STEP_7_TEXT"] = "Volo per Zul'Aman:"
+    L["STEP_8_TEXT"] = "Usa il giocattolo %s\ne teletrasportati a Harandar."
+    L["STEP_10_TEXT"] = "Harandar:"
+    L["STEP_11_TEXT"] = "Usa il portale per Tempesta del Vuoto."
+    L["STEP_13_TEXT"] = "Usa il giocattolo %s."
+    L["STEP_14_TEXT"] = "Attiva la Modalità di Guerra e consegna tutte le missioni!"
+
+elseif clientLocale == "ptBR" or clientLocale == "ptPT" then
+    L["TAG"] = "chamado do imersor"
+    L["KEY_ITEM"] = "Chave da Arcantina pessoal"
+    L["TRAVEL_ITEM"] = "Método de Viagem para a Abundância de Dundun"
+    L["FORTIFY_QUEST"] = "Fortalecer as Pedras Rúnicas"
+    L["STEP"] = "Etapa"
+    L["NEXT_STEP"] = "Próxima etapa"
+    L["PREV_STEP"] = "Etapa anterior"
+    L["PIN"] = "Pino"
+    L["MAP"] = "Mapa"
+    L["ACCEPT_QUEST"] = "Aceitar missão «|cffffd100%s|r»"
+    L["QUEST_PREFIX"] = "Missão #"
+    L["CHARACTER"] = "Personagem"
+    L["LOCATION"] = "Localização"
+    L["UNKNOWN"] = "Desconhecido"
+    L["CITY"] = "cidade"
+    L["QUESTS_SUMMARY"] = "Missões: %d (Disponíveis:%d | Prontas:%d | Concluídas:%d)"
+    L["READY_XP"] = "XP pronto: +%s"
+
+    L["STEP_1_TEXT"] = "Defina a Pedra de Regresso na estalagem."
+    L["STEP_4_TEXT"] = "Use a Pedra de Regresso para a Cidade de Luaprata."
+    L["STEP_5_TEXT"] = "Voe para Canto Eterno."
+    L["STEP_7_TEXT"] = "Voo para Zul'Aman:"
+    L["STEP_8_TEXT"] = "Use o brinquedo %s\ne teleporte-se para Harandar."
+    L["STEP_10_TEXT"] = "Harandar:"
+    L["STEP_11_TEXT"] = "Use o portal para Tempestade do Caos."
+    L["STEP_13_TEXT"] = "Use o brinquedo %s."
+    L["STEP_14_TEXT"] = "Ative o Modo de Guerra e entregue todas as missões!"
+end
+
+---------------------------------------------------------
 -- DATA ENGINE & CONSTANTS
 ---------------------------------------------------------
 local StepEngine = {
-    Tag = "delver's call",
+    Tag = L["TAG"],
     XPTable = {
         [80] = 403725, [81] = 423390, [82] = 443395, [83] = 463740, [84] = 484430,
         [85] = 505455, [86] = 526825, [87] = 548535, [88] = 570590, [89] = 592980,
@@ -111,7 +338,6 @@ function StepEngine:CalculatePendingXP()
             end
 
             if (isTagged or isTracked) and self:IsQuestReady(info.questID) then
-                -- Безопасный вызов GetQuestLogRewardXP через pcall
                 local ok, xp = pcall(GetQuestLogRewardXP, info.questID)
                 if ok and xp then
                     pendingXP = pendingXP + xp
@@ -127,91 +353,91 @@ end
 ---------------------------------------------------------
 local ROUTE_STEPS = {
     {
-        title = "Step 1",
-        text = "Set Hearthstone to the inn.",
+        title = L["STEP"] .. " 1",
+        text = L["STEP_1_TEXT"],
         icon = "Interface\\Icons\\inv_misc_rune_01",
         waypoint = { mapID = 2393, x = 0.564, y = 0.706 }
     },
     {
-        title = "Step 2",
+        title = L["STEP"] .. " 2",
         quests = {
             { id = 93384, mapID = 2393, x = 0.4037, y = 0.5326 },
             { id = 93385, mapID = 2393, x = 0.3936, y = 0.3179 }
         }
     },
     {
-        title = "Step 3",
+        title = L["STEP"] .. " 3",
         quests = {
             { id = 93386, mapID = 2424, x = 0.4786, y = 0.4168 }
         }
     },
     {
-        title = "Step 4",
-        text = "Use Hearthstone to Silvermoon City.",
+        title = L["STEP"] .. " 4",
+        text = L["STEP_4_TEXT"],
         icon = "Interface\\Icons\\inv_misc_rune_01"
     },
     {
-        title = "Step 5",
-        text = "Fly to Eversong Woods.",
+        title = L["STEP"] .. " 5",
+        text = L["STEP_5_TEXT"],
         quests = {
-            { customName = "Fortify the Runestones", mapID = 2395, x = 0.4240, y = 0.4660, ids = RUNESTONE_QUESTS }
+            { customName = L["FORTIFY_QUEST"], mapID = 2395, x = 0.4240, y = 0.4660, ids = RUNESTONE_QUESTS }
         }
     },
     {
-        title = "Step 6",
+        title = L["STEP"] .. " 6",
         quests = {
             { id = 93372, mapID = 2395, x = 0.4550, y = 0.8619 }
         }
     },
     {
-        title = "Step 7",
-        text = "Flight to Zul'Aman:",
+        title = L["STEP"] .. " 7",
+        text = L["STEP_7_TEXT"],
         quests = {
             { id = 93409, mapID = 2395, x = 0.6379, y = 0.8012 },
             { id = 93410, mapID = 2437, x = 0.2540, y = 0.8445 }
         }
     },
     {
-        title = "Step 8",
-        text = "Use toy Personal Key to the Arcantina\nand teleport to Harandar.",
+        title = L["STEP"] .. " 8",
+        text = string.format(L["STEP_8_TEXT"], L["KEY_ITEM"]),
         icon = 7322718,
         waypoint = { mapID = 2393, x = 0.3693, y = 0.6802 }
     },
     {
-        title = "Step 9",
+        title = L["STEP"] .. " 9",
         quests = {
             { id = 92720, mapID = 2413, x = 0.5420, y = 0.5300 }
         }
     },
     {
-        title = "Step 10",
-        text = "Harandar:",
+        title = L["STEP"] .. " 10",
+        text = L["STEP_10_TEXT"],
         quests = {
             { id = 93416, mapID = 2413, x = 0.3671, y = 0.4953 },
             { id = 93421, mapID = 2413, x = 0.7096, y = 0.6556 }
         }
     },
     {
-        title = "Step 11",
-        text = "Use the portal to Voidstorm.",
+        title = L["STEP"] .. " 11",
+        text = L["STEP_11_TEXT"],
         waypoint = { mapID = 2576, x = 0.6176, y = 0.7340 }
     },
     {
-        title = "Step 12",
+        title = L["STEP"] .. " 12",
         quests = {
             { id = 93428, mapID = 2405, x = 0.3735, y = 0.4792 },
             { id = 93427, mapID = 2405, x = 0.5480, y = 0.4717 }
         }
     },
     {
-        title = "Step 13",
-        text = "Use toy Dundun's Abundant Travel Method.",
+        title = L["STEP"] .. " 13",
+        text = string.format(L["STEP_13_TEXT"], L["TRAVEL_ITEM"]),
         icon = "Interface\\Icons\\achievement_dungeon_ulduar80_25man",
         quests = { { id = 89507 } }
     },
     {
-        title = "Step 14",
-        text = "Enable War Mode and turn in all quests!"
+        title = L["STEP"] .. " 14",
+        text = L["STEP_14_TEXT"]
     }
 }
 
@@ -339,10 +565,17 @@ function UI:Construct()
     local stepIcon = stepBox:CreateTexture(nil, "ARTWORK")
     stepIcon:SetSize(16, 16)
 
+    -- Кнопка "Шаг вперед"
     local nextBtn = CreateFrame("Button", nil, bot, "UIPanelButtonTemplate")
-    nextBtn:SetSize(100, 20)
+    nextBtn:SetSize(90, 20)
     nextBtn:SetPoint("BOTTOMRIGHT", bot, "BOTTOMRIGHT", 0, 14)
-    nextBtn:SetText("Next step")
+    nextBtn:SetText(L["NEXT_STEP"])
+
+    -- Кнопка "Шаг назад"
+    local prevBtn = CreateFrame("Button", nil, bot, "UIPanelButtonTemplate")
+    prevBtn:SetSize(90, 20)
+    prevBtn:SetPoint("RIGHT", nextBtn, "LEFT", -4, 0)
+    prevBtn:SetText(L["PREV_STEP"])
 
     local msgText = bot:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     msgText:SetFont("Fonts\\FRIZQT__.TTF", 8)
@@ -372,6 +605,7 @@ function UI:Construct()
     self.StepBox = stepBox
     self.StepIcon = stepIcon
     self.NextBtn = nextBtn
+    self.PrevBtn = prevBtn
     self.MsgText = msgText
     self.MidPanel = mid
     self.WayButtons = {}
@@ -381,6 +615,13 @@ function UI:Construct()
     nextBtn:SetScript("OnClick", function()
         if (XPBoostDB.currentStep or 1) < #ROUTE_STEPS then
             XPBoostDB.currentStep = (XPBoostDB.currentStep or 1) + 1
+            UI:Update()
+        end
+    end)
+
+    prevBtn:SetScript("OnClick", function()
+        if (XPBoostDB.currentStep or 1) > 1 then
+            XPBoostDB.currentStep = (XPBoostDB.currentStep or 1) - 1
             UI:Update()
         end
     end)
@@ -411,7 +652,7 @@ function UI:GetWaypointBtn(index)
     if not self.WayButtons[index] then
         local btn = CreateFrame("Button", nil, self.StepBox, "UIPanelButtonTemplate")
         btn:SetSize(35, 16)
-        btn:SetText("Pin")
+        btn:SetText(L["PIN"])
         self.WayButtons[index] = btn
     end
     return self.WayButtons[index]
@@ -421,7 +662,7 @@ function UI:GetMapBtn(index)
     if not self.MapButtons[index] then
         local btn = CreateFrame("Button", nil, self.StepBox, "UIPanelButtonTemplate")
         btn:SetSize(35, 16)
-        btn:SetText("Map")
+        btn:SetText(L["MAP"])
         self.MapButtons[index] = btn
     end
     return self.MapButtons[index]
@@ -463,7 +704,8 @@ function UI:Scale(w, h)
     self.StepIcon:SetSize(math.floor(16 * s), math.floor(16 * s))
     for _, btn in ipairs(self.WayButtons) do btn:SetSize(math.floor(35 * s), math.floor(16 * s)) end
     for _, btn in ipairs(self.MapButtons) do btn:SetSize(math.floor(38 * s), math.floor(16 * s)) end
-    self.NextBtn:SetSize(math.floor(100 * s), math.floor(20 * s))
+    self.NextBtn:SetSize(math.floor(90 * s), math.floor(20 * s))
+    self.PrevBtn:SetSize(math.floor(90 * s), math.floor(20 * s))
 end
 
 function UI:Update()
@@ -479,8 +721,8 @@ function UI:Update()
     self.NextLvl:SetText("-> " .. estLvl .. " lvl")
 
     local avail, ready, done, total = StepEngine:ScanQuests()
-    self.QCount:SetText(string.format("Quests: %d (Available:%d | Ready:%d | Completed:%d)", total, avail, ready, done))
-    self.XPText:SetText(string.format("Ready XP: +%s", BreakUpLargeNumbers(pendingXP)))
+    self.QCount:SetText(string.format(L["QUESTS_SUMMARY"], total, avail, ready, done))
+    self.XPText:SetText(string.format(L["READY_XP"], BreakUpLargeNumbers(pendingXP)))
 
     local currentZone = C_Map.GetBestMapForUnit("player")
     local inSilvermoon = (currentZone == 2393)
@@ -490,7 +732,7 @@ function UI:Update()
         self.Buffs[1]:Show()
         self.Buffs[1].icon:SetTexture(6439633)
         self.Buffs[1].txt:SetText("+20%")
-        self.Buffs[1].status:SetText("|cff00ff00ACTIVE|r")
+        self.Buffs[1].status:SetText(L["ACTIVE"])
     else
         self.Buffs[1]:Hide()
     end
@@ -499,10 +741,10 @@ function UI:Update()
     self.Buffs[2].icon:SetTexture("Interface\\Icons\\inv_potion_20")
     self.Buffs[2].txt:SetText("+10%")
     if b2 then
-        self.Buffs[2].status:SetText("|cff00ff00ACTIVE|r")
+        self.Buffs[2].status:SetText(L["ACTIVE"])
     else
         local hasItem = (C_Item and C_Item.GetItemCount) and (C_Item.GetItemCount(239142, true) > 0) or (GetItemCount(239142, true) > 0)
-        self.Buffs[2].status:SetText(hasItem and "|cffffd100HAS ITEM|r" or "|cffff0000NO|r")
+        self.Buffs[2].status:SetText(hasItem and L["HAS_ITEM"] or L["NO"])
     end
 
     local wmA = StepEngine:HasAura(StepEngine.Spells.WmA)
@@ -510,29 +752,29 @@ function UI:Update()
     if inSilvermoon then
         self.Buffs[3].icon:SetTexture("Interface\\Icons\\achievement_legionpvptier4")
         self.Buffs[3].txt:SetText("+10%")
-        self.Buffs[3].status:SetText("|cffff0000NO\n(city)|r")
+        self.Buffs[3].status:SetText(L["NO_CITY"])
     else
         local activeWM = wmA or wmB
         self.Buffs[3].icon:SetTexture(wmB and "Interface\\Icons\\achievement_legionpvptier3" or "Interface\\Icons\\achievement_legionpvptier4")
         self.Buffs[3].txt:SetText("+10%")
-        self.Buffs[3].status:SetText(activeWM and "|cff00ff00ACTIVE|r" or "|cffff0000NO|r")
+        self.Buffs[3].status:SetText(activeWM and L["ACTIVE"] or L["NO"])
     end
 
     local mPct = StepEngine:GetMentorPercent()
     self.Buffs[4].icon:SetTexture("Interface\\Icons\\achievement_explore_argus")
     self.Buffs[4].txt:SetText(mPct > 0 and ("+" .. mPct .. "%") or "")
-    self.Buffs[4].status:SetText(mPct > 0 and "|cff00ff00ACTIVE|r" or "|cffff0000NO|r")
+    self.Buffs[4].status:SetText(mPct > 0 and L["ACTIVE"] or L["NO"])
 
     local dmfActive = StepEngine:IsDarkmoonActive()
     local b5 = StepEngine:HasAura(StepEngine.Spells.DMF)
     self.Buffs[5].icon:SetTexture(237554)
     self.Buffs[5].txt:SetText("+10%")
-    self.Buffs[5].status:SetText(dmfActive and (b5 and "|cff00ff00ACTIVE|r" or "|cffff0000NO|r") or "|cff808080Closed|r")
+    self.Buffs[5].status:SetText(dmfActive and (b5 and L["ACTIVE"] or L["NO"]) or L["CLOSED"])
 
     local sub = GetSubZoneText()
     local zone = GetZoneText()
-    local loc = (zone ~= "" and zone or "Unknown") .. (sub ~= "" and " (" .. sub .. ")" or "")
-    self.BotInfo:SetText(string.format("Character: |cffffd100%d lvl|r | Location: |cffffd100%s|r", lvl, loc))
+    local loc = (zone ~= "" and zone or L["UNKNOWN"]) .. (sub ~= "" and " (" .. sub .. ")" or "")
+    self.BotInfo:SetText(string.format("%s: |cffffd100%d lvl|r | %s: |cffffd100%s|r", L["CHARACTER"], lvl, L["LOCATION"], loc))
 
     for _, btn in ipairs(self.WayButtons) do btn:Hide() end
     for _, btn in ipairs(self.MapButtons) do btn:Hide() end
@@ -573,7 +815,7 @@ function UI:Update()
                     if C_Map and C_Map.SetUserWaypoint then
                         local pt = UiMapPoint.CreateFromCoordinates(sData.waypoint.mapID, sData.waypoint.x, sData.waypoint.y)
                         C_Map.SetUserWaypoint(pt)
-                        print(string.format("|cff00ff00[XP Boost]|r Waypoint set: /way #%d %.2f %.2f", sData.waypoint.mapID, sData.waypoint.x * 100, sData.waypoint.y * 100))
+                        print(string.format(L["WAYPOINT_SET"], sData.waypoint.mapID, sData.waypoint.x * 100, sData.waypoint.y * 100))
                     end
                 end)
                 wBtn:Show()
@@ -598,10 +840,10 @@ function UI:Update()
         if sData.quests then
             for _, q in ipairs(sData.quests) do
                 local qName = q.customName or C_QuestLog.GetTitleForQuestID(q.id)
-                if not qName or qName == "" then qName = "Quest #" .. (q.id or 0) end
+                if not qName or qName == "" then qName = L["QUEST_PREFIX"] .. (q.id or 0) end
 
                 local line = self:GetLineFS(lineIdx)
-                line:SetText(string.format("Accept quest «|cffffd100%s|r»", qName))
+                line:SetText(string.format(L["ACCEPT_QUEST"], qName))
                 line:ClearAllPoints()
 
                 if lastFrame then
@@ -619,7 +861,7 @@ function UI:Update()
                         if C_Map and C_Map.SetUserWaypoint then
                             local pt = UiMapPoint.CreateFromCoordinates(q.mapID, q.x, q.y)
                             C_Map.SetUserWaypoint(pt)
-                            print(string.format("|cff00ff00[XP Boost]|r Waypoint set (%s): /way #%d %.2f %.2f", qName, q.mapID, q.x * 100, q.y * 100))
+                            print(string.format(L["WAYPOINT_SET_QUEST"], qName, q.mapID, q.x * 100, q.y * 100))
                         end
                     end)
                     wBtn:Show()
@@ -704,9 +946,9 @@ local function CreateNativeMinimapButton()
 
     btn:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-        GameTooltip:AddLine("XP Boost Tracker", 1, 1, 1)
-        GameTooltip:AddLine("Left-Click to toggle window", 0.2, 0.8, 1)
-        GameTooltip:AddLine("Drag to move icon", 0.6, 0.6, 0.6)
+        GameTooltip:AddLine(L["TOOLTIP_TITLE"], 1, 1, 1)
+        GameTooltip:AddLine(L["TOOLTIP_TOGGLE"], 0.2, 0.8, 1)
+        GameTooltip:AddLine(L["TOOLTIP_DRAG"], 0.6, 0.6, 0.6)
         GameTooltip:Show()
     end)
 
@@ -773,7 +1015,6 @@ listener:SetScript("OnEvent", function(_, event, arg1)
         UI:Construct()
         CreateNativeMinimapButton()
     else
-        -- Очищаем стек вызова с помощью C_Timer.After, чтобы избежать передачи taint
         C_Timer.After(0, function()
             CheckAutoAdvance()
             UI:Update()
