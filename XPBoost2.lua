@@ -43,11 +43,11 @@ local L = {
     ["LOCATION"] = "Location",
     ["UNKNOWN"] = "Unknown",
     ["CITY"] = "city",
-    ["ACTIVE"] = "|cff00ff00ACTIVE|r",
-    ["NO"] = "|cffff0000NO|r",
-    ["NO_CITY"] = "|cffff0000NO\n(city)|r",
-    ["HAS_ITEM"] = "|cffffd100HAS ITEM|r",
-    ["CLOSED"] = "|cff808080Closed|r",
+    ["ACTIVE"] = "|cff4dd98fACTIVE|r",
+    ["NO"] = "|cfff2616bNO|r",
+    ["NO_CITY"] = "|cff8c96adNO\n(city)|r",
+    ["HAS_ITEM"] = "|cffffcc4dHAS ITEM|r",
+    ["CLOSED"] = "|cff8c96adClosed|r",
     ["QUESTS_SUMMARY"] = "Quests: %d (Available:%d | Ready:%d | Completed:%d)",
     ["READY_XP"] = "Ready XP: +%s",
     ["WAYPOINT_SET"] = "|cff00ff00[XP Boost]|r Waypoint set: /way #%d %.2f %.2f",
@@ -452,175 +452,348 @@ local ROUTE_STEPS = {
 }
 
 ---------------------------------------------------------
--- UI INTERFACE BUILDER
+-- DESIGN SYSTEM
 ---------------------------------------------------------
-local UI = {}
+local FONT   = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"   -- locale-aware (Cyrillic etc.)
+local WHITE  = "Interface\\Buttons\\WHITE8x8"
+local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+local VERSION = "v1.8.0"
 
+local COL = {
+    bg      = { 0.055, 0.062, 0.085 },
+    panel   = { 0.094, 0.106, 0.142 },
+    raised  = { 0.135, 0.150, 0.200 },
+    border  = { 0.185, 0.205, 0.265 },
+    text    = { 0.92, 0.94, 0.98 },
+    muted   = { 0.55, 0.59, 0.68 },
+    accent  = { 0.38, 0.56, 1.00 },
+    accent2 = { 0.66, 0.42, 1.00 },
+    good    = { 0.30, 0.85, 0.56 },
+    warn    = { 1.00, 0.80, 0.30 },
+    bad     = { 0.95, 0.38, 0.42 },
+}
+
+local function Hex(c)
+    return string.format("|cff%02x%02x%02x",
+        math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5), math.floor(c[3] * 255 + 0.5))
+end
+
+local BASE_W, BASE_H = 360, 380
+
+local UI = { Fonts = {}, Surfaces = {}, Rows = {}, Segments = {}, Buffs = {}, WayButtons = {}, MapButtons = {} }
+
+---------------------------------------------------------
+-- UI HELPERS
+---------------------------------------------------------
+function UI:Font(fs, size, flags, color)
+    fs:SetFont(FONT, size, flags or "")
+    if not flags or flags == "" then
+        fs:SetShadowOffset(1, -1)
+        fs:SetShadowColor(0, 0, 0, 0.65)
+    end
+    if color then fs:SetTextColor(color[1], color[2], color[3]) end
+    self.Fonts[#self.Fonts + 1] = { fs = fs, size = size, flags = flags or "" }
+    return fs
+end
+
+function UI:Text(parent, size, color, flags)
+    local fs = parent:CreateFontString(nil, "OVERLAY")
+    return self:Font(fs, size, flags, color)
+end
+
+-- Flat rectangle with 1px border. Registered so the transparency toggle can restyle it.
+function UI:Surface(parent, fill, edge, name)
+    local f = CreateFrame("Frame", name, parent, "BackdropTemplate")
+    f:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+    f.fill, f.edge = fill, edge
+    self.Surfaces[#self.Surfaces + 1] = f
+    return f
+end
+
+local function PaintButton(b)
+    local fill, edge, txt, fa, ea = COL.raised, COL.border, COL.text, 1, 1
+    if b.style == "primary" then
+        fill = b.hover and { 0.47, 0.64, 1.0 } or { 0.33, 0.50, 0.97 }
+        edge, txt = fill, { 1, 1, 1 }
+    elseif b.style == "ghost" then
+        fa = b.hover and 1 or 0
+        ea = b.hover and 1 or 0
+        txt = b.hover and COL.text or COL.muted
+    else
+        fill = b.hover and { 0.19, 0.21, 0.28 } or COL.raised
+        edge = b.hover and COL.accent or COL.border
+    end
+    if b.hover and b.hoverText then txt = b.hoverText end
+    b:SetBackdropColor(fill[1], fill[2], fill[3], fa)
+    b:SetBackdropBorderColor(edge[1], edge[2], edge[3], ea)
+    b.label:SetTextColor(txt[1], txt[2], txt[3])
+    b:SetAlpha(b:IsEnabled() and 1 or 0.4)
+end
+
+function UI:NewButton(parent, text, style, size)
+    local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
+    b:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+    b.style = style or "default"
+    b.label = self:Text(b, size or 10, COL.text)
+    b.label:SetPoint("CENTER", 0, 0)
+    b.label:SetText(text or "")
+    b.Paint = PaintButton
+
+    function b:Fit(minW)
+        self:SetWidth(math.max(minW or 0, math.floor(self.label:GetStringWidth()) + 18))
+    end
+
+    b:SetScript("OnEnter", function(s) s.hover = true; s:Paint() end)
+    b:SetScript("OnLeave", function(s) s.hover = false; s.label:SetPoint("CENTER", 0, 0); s:Paint() end)
+    b:SetScript("OnMouseDown", function(s) s.label:SetPoint("CENTER", 0, -1) end)
+    b:SetScript("OnMouseUp", function(s) s.label:SetPoint("CENTER", 0, 0) end)
+    b:SetScript("OnEnable", function(s) s:Paint() end)
+    b:SetScript("OnDisable", function(s) s:Paint() end)
+    b:Paint()
+    return b
+end
+
+local function QuestState(q)
+    local ids = q.ids or { q.id }
+    local state = "open"
+    for _, id in ipairs(ids) do
+        if id then
+            if C_QuestLog.IsQuestFlaggedCompleted(id) then
+                return "done"
+            elseif C_QuestLog.IsOnQuest(id) then
+                if StepEngine:IsQuestReady(id) then
+                    state = "ready"
+                elseif state ~= "ready" then
+                    state = "active"
+                end
+            end
+        end
+    end
+    return state
+end
+
+local STATE_COLOR = { done = COL.good, ready = COL.warn, active = COL.accent, open = COL.muted }
+
+---------------------------------------------------------
+-- MAIN WINDOW
+---------------------------------------------------------
 function UI:Construct()
-    local frame = CreateFrame("Frame", "XPBoostMainFrame", UIParent)
-    frame:SetSize(340, 280)
-    frame:SetPoint("CENTER")
+    local frame = self:Surface(UIParent, COL.bg, COL.border, "XPBoostMainFrame")
+    frame.isMain = true
+    frame:SetSize(XPBoostDB.width or BASE_W, XPBoostDB.height or BASE_H)
+    frame:SetFrameStrata("MEDIUM")
+    frame:SetClampedToScreen(true)
     frame:SetMovable(true)
     frame:SetResizable(true)
     frame:EnableMouse(true)
     frame:RegisterForDrag("LeftButton")
-    frame:SetScript("OnDragStart", frame.StartMoving)
-    frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+
+    local pos = XPBoostDB.pos
+    if pos then
+        frame:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
+    else
+        frame:SetPoint("CENTER")
+    end
 
     if frame.SetResizeBounds then
-        frame:SetResizeBounds(240, 180, 700, 600)
+        frame:SetResizeBounds(320, 340, 640, 720)
     else
-        frame:SetMinResize(240, 180)
-        frame:SetMaxResize(700, 600)
+        frame:SetMinResize(320, 340)
+        frame:SetMaxResize(640, 720)
     end
     frame:Hide()
 
-    local bg = frame:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    bg:SetColorTexture(0.08, 0.09, 0.12, 0.95)
+    local function SavePlacement()
+        local p, _, rp, x, y = frame:GetPoint()
+        if p then XPBoostDB.pos = { p, rp, x, y } end
+        XPBoostDB.width, XPBoostDB.height = frame:GetSize()
+    end
+    frame:SetScript("OnDragStart", frame.StartMoving)
+    frame:SetScript("OnDragStop", function() frame:StopMovingOrSizing(); SavePlacement() end)
 
-    local stroke = frame:CreateTexture(nil, "BORDER")
-    stroke:SetPoint("TOPLEFT", -1, 1)
-    stroke:SetPoint("BOTTOMRIGHT", 1, -1)
-    stroke:SetColorTexture(0.2, 0.22, 0.28, 1)
+    -- fade-in
+    local ag = frame:CreateAnimationGroup()
+    local fade = ag:CreateAnimation("Alpha")
+    fade:SetFromAlpha(0); fade:SetToAlpha(1); fade:SetDuration(0.18); fade:SetSmoothing("OUT")
+    ag:SetToFinalAlpha(true)
+    frame:SetScript("OnShow", function() ag:Play() end)
 
-    local closeBtn = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
-    closeBtn:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -2, -2)
+    -- accent strip
+    local strip = frame:CreateTexture(nil, "ARTWORK")
+    strip:SetHeight(2)
+    strip:SetPoint("TOPLEFT", 1, -1)
+    strip:SetPoint("TOPRIGHT", -1, -1)
+    strip:SetColorTexture(1, 1, 1, 1)
+    pcall(strip.SetGradient, strip, "HORIZONTAL",
+        CreateColor(COL.accent[1], COL.accent[2], COL.accent[3], 1),
+        CreateColor(COL.accent2[1], COL.accent2[2], COL.accent2[3], 1))
 
-    local opacBtn = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-    opacBtn:SetSize(20, 20)
-    opacBtn:SetPoint("RIGHT", closeBtn, "LEFT", 0, 0)
-    opacBtn:SetText("T")
+    ---------------- header ----------------
+    local header = CreateFrame("Frame", nil, frame)
+    header:SetPoint("TOPLEFT", 1, -3)
+    header:SetPoint("TOPRIGHT", -1, -3)
+
+    local dot = header:CreateTexture(nil, "ARTWORK")
+    dot:SetSize(8, 8)
+    dot:SetPoint("LEFT", header, "LEFT", 12, 0)
+    dot:SetTexture(WHITE); dot:SetMask(CIRCLE)
+    dot:SetVertexColor(COL.accent[1], COL.accent[2], COL.accent[3])
+
+    local title = self:Text(header, 13, COL.text)
+    title:SetPoint("LEFT", dot, "RIGHT", 7, 0)
+    title:SetText("XP " .. Hex(COL.accent) .. "Boost|r")
+
+    local ver = self:Text(header, 9, COL.muted)
+    ver:SetPoint("LEFT", title, "RIGHT", 6, -1)
+    ver:SetText(VERSION)
+
+    local closeBtn = self:NewButton(header, "×", "ghost", 16)
+    closeBtn:SetSize(22, 22)
+    closeBtn:SetPoint("RIGHT", header, "RIGHT", -8, 0)
+    closeBtn.hoverText = COL.bad
+    closeBtn:SetScript("OnClick", function() frame:Hide() end)
+
+    local opacBtn = self:NewButton(header, "", "ghost")
+    opacBtn:SetSize(22, 22)
+    opacBtn:SetPoint("RIGHT", closeBtn, "LEFT", -2, 0)
+    local glyph = CreateFrame("Frame", nil, opacBtn, "BackdropTemplate")
+    glyph:SetSize(10, 10)
+    glyph:SetPoint("CENTER")
+    glyph:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+    glyph:SetBackdropBorderColor(COL.muted[1], COL.muted[2], COL.muted[3], 1)
+    glyph:EnableMouse(false)
     opacBtn:SetScript("OnClick", function()
         XPBoostDB.isTransparent = not XPBoostDB.isTransparent
         UI:ApplyTheme()
     end)
+    self.OpacGlyph = glyph
 
-    local top = CreateFrame("Frame", nil, frame)
-    top:SetPoint("TOPLEFT", 10, -6)
-    top:SetPoint("RIGHT", -10, 0)
-    top:SetHeight(65)
+    ---------------- hero (level + XP bar) ----------------
+    local hero = CreateFrame("Frame", nil, frame)
+    hero:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 12, -6)
+    hero:SetPoint("TOPRIGHT", header, "BOTTOMRIGHT", -12, -6)
 
-    local curLvl = top:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    curLvl:SetFont("Fonts\\FRIZQT__.TTF", 26, "OUTLINE")
-    curLvl:SetPoint("TOPLEFT", top, "TOPLEFT", 0, -2)
+    local curLvl = self:Text(hero, 30, COL.text, "OUTLINE")
+    curLvl:SetPoint("TOPLEFT", hero, "TOPLEFT", 0, 0)
 
-    local nextLvl = top:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    nextLvl:SetFont("Fonts\\FRIZQT__.TTF", 14, "OUTLINE")
-    nextLvl:SetPoint("BOTTOMLEFT", curLvl, "TOPRIGHT", 4, -6)
-    nextLvl:SetTextColor(0, 1, 0.4)
+    local nextLvl = self:Text(hero, 13, COL.muted)
+    nextLvl:SetPoint("BOTTOMLEFT", curLvl, "BOTTOMRIGHT", 8, 4)
 
-    local qCount = top:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    qCount:SetPoint("TOPLEFT", curLvl, "BOTTOMLEFT", 0, -2)
+    local xpText = self:Text(hero, 12, COL.accent)
+    xpText:SetPoint("BOTTOMRIGHT", hero, "TOPRIGHT", 0, -30)
+    xpText:SetJustifyH("RIGHT")
 
-    local xpText = top:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    xpText:SetPoint("TOPLEFT", qCount, "BOTTOMLEFT", 0, -2)
-    xpText:SetTextColor(0.4, 0.7, 1)
+    local bar = CreateFrame("Frame", nil, hero)
+    bar:SetPoint("TOPLEFT", hero, "TOPLEFT", 0, -38)
+    bar:SetPoint("TOPRIGHT", hero, "TOPRIGHT", 0, -38)
+    bar:SetHeight(8)
+    bar:EnableMouse(true)
+    local barBG = bar:CreateTexture(nil, "BACKGROUND")
+    barBG:SetAllPoints()
+    barBG:SetColorTexture(0.13, 0.145, 0.19, 1)
 
-    local line1 = frame:CreateTexture(nil, "ARTWORK")
-    line1:SetHeight(2)
-    line1:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, -2)
-    line1:SetPoint("TOPRIGHT", top, "BOTTOMRIGHT", 0, -2)
-    line1:SetColorTexture(0.3, 0.35, 0.45, 0.8)
+    local pendBar = CreateFrame("StatusBar", nil, bar)
+    pendBar:SetAllPoints()
+    pendBar:SetStatusBarTexture(WHITE)
+    pendBar:SetStatusBarColor(COL.good[1], COL.good[2], COL.good[3], 0.65)
+    pendBar:SetMinMaxValues(0, 1); pendBar:SetValue(0)
 
-    -- Middle panel (Buffs)
+    local xpBar = CreateFrame("StatusBar", nil, bar)
+    xpBar:SetAllPoints()
+    xpBar:SetStatusBarTexture(WHITE)
+    xpBar:SetStatusBarColor(COL.accent[1], COL.accent[2], COL.accent[3], 1)
+    xpBar:SetMinMaxValues(0, 1); xpBar:SetValue(0)
+
+    bar:SetScript("OnEnter", function(s)
+        local cur, mx = UnitXP("player") or 0, UnitXPMax("player") or 0
+        if mx <= 0 then return end
+        GameTooltip:SetOwner(s, "ANCHOR_TOP")
+        GameTooltip:AddLine(BreakUpLargeNumbers(cur) .. " / " .. BreakUpLargeNumbers(mx), 1, 1, 1)
+        GameTooltip:AddLine(string.format("%.1f%%", cur / mx * 100), COL.muted[1], COL.muted[2], COL.muted[3])
+        GameTooltip:Show()
+    end)
+    bar:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    local qCount = self:Text(hero, 10, COL.muted)
+    qCount:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -6)
+
+    ---------------- buffs ----------------
     local mid = CreateFrame("Frame", nil, frame)
-    mid:SetPoint("TOPLEFT", line1, "BOTTOMLEFT", 0, -2)
-    mid:SetPoint("TOPRIGHT", line1, "BOTTOMRIGHT", 0, -2)
-    mid:SetHeight(55)
+    mid:SetPoint("TOPLEFT", hero, "BOTTOMLEFT", 0, -8)
+    mid:SetPoint("TOPRIGHT", hero, "BOTTOMRIGHT", 0, -8)
 
-    local buffFrames = {}
     for i = 1, 5 do
-        local f = CreateFrame("Frame", nil, mid)
-        f:SetSize(45, 48)
+        local chip = self:Surface(mid, COL.panel, COL.border)
+        local accentBar = chip:CreateTexture(nil, "ARTWORK")
+        accentBar:SetHeight(2)
+        accentBar:SetPoint("TOPLEFT", 1, -1)
+        accentBar:SetPoint("TOPRIGHT", -1, -1)
 
-        local ico = f:CreateTexture(nil, "ARTWORK")
-        ico:SetSize(28, 28)
-        ico:SetPoint("TOP", f, "TOP", 0, 0)
+        local ico = chip:CreateTexture(nil, "ARTWORK")
         ico:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        ico:SetPoint("TOP", chip, "TOP", 0, -9)
 
-        local txt = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightOutline")
-        txt:SetFont("Fonts\\FRIZQT__.TTF", 10, "OUTLINE")
-        txt:SetPoint("BOTTOM", ico, "BOTTOM", 0, 1)
+        local pct = self:Text(chip, 11, COL.text, "OUTLINE")
+        pct:SetPoint("TOP", ico, "BOTTOM", 0, -4)
 
-        local st = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        st:SetFont("Fonts\\FRIZQT__.TTF", 8)
-        st:SetPoint("TOP", ico, "BOTTOM", 0, -1)
+        local st = self:Text(chip, 9, COL.muted)
+        st:SetPoint("TOP", pct, "BOTTOM", 0, -2)
+        st:SetJustifyH("CENTER")
 
-        f.icon, f.txt, f.status = ico, txt, st
-        buffFrames[i] = f
+        chip.accentBar, chip.icon, chip.pct, chip.status = accentBar, ico, pct, st
+        self.Buffs[i] = chip
     end
 
-    local line2 = frame:CreateTexture(nil, "ARTWORK")
-    line2:SetHeight(2)
-    line2:SetPoint("TOPLEFT", mid, "BOTTOMLEFT", 0, -2)
-    line2:SetPoint("TOPRIGHT", mid, "BOTTOMRIGHT", 0, -2)
-    line2:SetColorTexture(0.3, 0.35, 0.45, 0.8)
+    ---------------- step card ----------------
+    local card = self:Surface(frame, COL.panel, COL.border)
+    card:SetPoint("TOPLEFT", mid, "BOTTOMLEFT", 0, -8)
 
-    local bot = CreateFrame("Frame", nil, frame)
-    bot:SetPoint("TOPLEFT", line2, "BOTTOMLEFT", 0, -2)
-    bot:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -10, 10)
+    local stepTitle = self:Text(card, 12, COL.accent)
+    stepTitle:SetPoint("TOPLEFT", card, "TOPLEFT", 10, -9)
 
-    local botInfo = bot:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    botInfo:SetPoint("TOPLEFT", bot, "TOPLEFT", 0, -2)
+    local stepCount = self:Text(card, 10, COL.muted)
+    stepCount:SetPoint("TOPRIGHT", card, "TOPRIGHT", -10, -10)
+    stepCount:SetJustifyH("RIGHT")
 
-    local stepTitle = bot:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    stepTitle:SetPoint("TOPLEFT", botInfo, "BOTTOMLEFT", 0, -3)
+    local segHolder = CreateFrame("Frame", nil, card)
+    segHolder:SetPoint("TOPLEFT", card, "TOPLEFT", 10, -29)
+    segHolder:SetPoint("TOPRIGHT", card, "TOPRIGHT", -10, -29)
+    segHolder:SetHeight(10)
 
-    local stepBox = CreateFrame("Frame", nil, bot)
-    stepBox:SetPoint("TOPLEFT", stepTitle, "BOTTOMLEFT", 0, -2)
-    stepBox:SetPoint("RIGHT", bot, "RIGHT", 0, 0)
-    stepBox:SetHeight(120)
+    for i = 1, #ROUTE_STEPS do
+        local seg = CreateFrame("Button", nil, segHolder)
+        seg:SetHeight(10)
+        local t = seg:CreateTexture(nil, "ARTWORK")
+        t:SetPoint("LEFT"); t:SetPoint("RIGHT"); t:SetHeight(4)
+        seg.tex = t
+        seg:SetScript("OnClick", function()
+            XPBoostDB.currentStep = i
+            UI:Update()
+        end)
+        seg:SetScript("OnEnter", function(s)
+            s.tex:SetHeight(6)
+            GameTooltip:SetOwner(s, "ANCHOR_TOP")
+            GameTooltip:AddLine(ROUTE_STEPS[i].title, 1, 1, 1)
+            GameTooltip:Show()
+        end)
+        seg:SetScript("OnLeave", function(s) s.tex:SetHeight(4); GameTooltip:Hide() end)
+        self.Segments[i] = seg
+    end
 
-    local stepIcon = stepBox:CreateTexture(nil, "ARTWORK")
-    stepIcon:SetSize(16, 16)
+    local stepBox = CreateFrame("Frame", nil, card)
+    stepBox:SetPoint("TOPLEFT", segHolder, "BOTTOMLEFT", 0, -6)
+    stepBox:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -10, 8)
 
-    -- Кнопка "Шаг вперед"
-    local nextBtn = CreateFrame("Button", nil, bot, "UIPanelButtonTemplate")
-    nextBtn:SetSize(90, 20)
-    nextBtn:SetPoint("BOTTOMRIGHT", bot, "BOTTOMRIGHT", 0, 14)
-    nextBtn:SetText(L["NEXT_STEP"])
+    ---------------- footer ----------------
+    local nextBtn = self:NewButton(frame, L["NEXT_STEP"], "primary")
+    nextBtn:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -18, 9)
+    local prevBtn = self:NewButton(frame, L["PREV_STEP"], "default")
+    prevBtn:SetPoint("RIGHT", nextBtn, "LEFT", -6, 0)
 
-    -- Кнопка "Шаг назад"
-    local prevBtn = CreateFrame("Button", nil, bot, "UIPanelButtonTemplate")
-    prevBtn:SetSize(90, 20)
-    prevBtn:SetPoint("RIGHT", nextBtn, "LEFT", -4, 0)
-    prevBtn:SetText(L["PREV_STEP"])
-
-    local msgText = bot:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    msgText:SetFont("Fonts\\FRIZQT__.TTF", 8)
-    msgText:SetPoint("BOTTOMLEFT", bot, "BOTTOMLEFT", 0, 0)
-    msgText:SetPoint("RIGHT", bot, "RIGHT", -16, 0)
-    msgText:SetJustifyH("LEFT")
-
-    local resizer = CreateFrame("Button", nil, frame)
-    resizer:SetSize(16, 16)
-    resizer:SetPoint("BOTTOMRIGHT", -2, 2)
-    resizer:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
-    resizer:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
-    resizer:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
-    resizer:SetScript("OnMouseDown", function(_, b) if b == "LeftButton" then frame:StartSizing("BOTTOMRIGHT") end end)
-    resizer:SetScript("OnMouseUp", function(_, b) if b == "LeftButton" then frame:StopMovingOrSizing() end end)
-
-    self.Main = frame
-    self.BG = bg
-    self.Stroke = stroke
-    self.CurLvl = curLvl
-    self.NextLvl = nextLvl
-    self.QCount = qCount
-    self.XPText = xpText
-    self.Buffs = buffFrames
-    self.BotInfo = botInfo
-    self.StepTitle = stepTitle
-    self.StepBox = stepBox
-    self.StepIcon = stepIcon
-    self.NextBtn = nextBtn
-    self.PrevBtn = prevBtn
-    self.MsgText = msgText
-    self.MidPanel = mid
-    self.WayButtons = {}
-    self.MapButtons = {}
-    self.Lines = {}
+    local locText = self:Text(frame, 9, COL.muted)
+    locText:SetPoint("RIGHT", prevBtn, "LEFT", -8, 0)
+    locText:SetJustifyH("LEFT")
+    locText:SetWordWrap(false)
 
     nextBtn:SetScript("OnClick", function()
         if (XPBoostDB.currentStep or 1) < #ROUTE_STEPS then
@@ -628,7 +801,6 @@ function UI:Construct()
             UI:Update()
         end
     end)
-
     prevBtn:SetScript("OnClick", function()
         if (XPBoostDB.currentStep or 1) > 1 then
             XPBoostDB.currentStep = (XPBoostDB.currentStep or 1) - 1
@@ -636,7 +808,43 @@ function UI:Construct()
         end
     end)
 
-    frame:SetScript("OnSizeChanged", function(_, w, h) UI:Scale(w, h) end)
+    -- resize grip (three dots)
+    local resizer = CreateFrame("Button", nil, frame)
+    resizer:SetSize(14, 14)
+    resizer:SetPoint("BOTTOMRIGHT", -2, 2)
+    local gripDots = {}
+    for _, p in ipairs({ { 0, 0 }, { -4, 0 }, { 0, 4 }, { -8, 0 }, { -4, 4 }, { 0, 8 } }) do
+        local d = resizer:CreateTexture(nil, "OVERLAY")
+        d:SetSize(2, 2)
+        d:SetPoint("BOTTOMRIGHT", resizer, "BOTTOMRIGHT", p[1] - 1, p[2] + 1)
+        d:SetColorTexture(COL.muted[1], COL.muted[2], COL.muted[3], 0.6)
+        gripDots[#gripDots + 1] = d
+    end
+    resizer:SetScript("OnEnter", function() for _, d in ipairs(gripDots) do d:SetColorTexture(COL.accent[1], COL.accent[2], COL.accent[3], 1) end end)
+    resizer:SetScript("OnLeave", function() for _, d in ipairs(gripDots) do d:SetColorTexture(COL.muted[1], COL.muted[2], COL.muted[3], 0.6) end end)
+    resizer:SetScript("OnMouseDown", function(_, b) if b == "LeftButton" then frame:StartSizing("BOTTOMRIGHT") end end)
+    resizer:SetScript("OnMouseUp", function(_, b)
+        if b == "LeftButton" then frame:StopMovingOrSizing(); SavePlacement() end
+    end)
+
+    self.Main, self.Header, self.Hero, self.MidPanel, self.Card = frame, header, hero, mid, card
+    self.SegHolder, self.StepBox = segHolder, stepBox
+    self.CurLvl, self.NextLvl, self.XPText, self.QCount = curLvl, nextLvl, xpText, qCount
+    self.XPBar, self.PendBar = xpBar, pendBar
+    self.StepTitle, self.StepCount = stepTitle, stepCount
+    self.NextBtn, self.PrevBtn, self.LocText = nextBtn, prevBtn, locText
+    self.CloseBtn, self.OpacBtn, self.Bar = closeBtn, opacBtn, bar
+
+    frame:SetScript("OnSizeChanged", function(_, w, h)
+        if not frame:IsShown() then return end
+        UI:ApplyScale(w, h)
+        UI:LayoutBuffs()
+        UI:LayoutSegments()
+        UI:RenderStep()
+    end)
+
+    self:ApplyTheme()
+    self:ApplyScale(frame:GetWidth(), frame:GetHeight())
 end
 
 function UI:Toggle()
@@ -649,257 +857,335 @@ function UI:Toggle()
 end
 
 function UI:ApplyTheme()
-    if XPBoostDB.isTransparent then
-        self.BG:SetColorTexture(0.08, 0.09, 0.12, 0.15)
-        self.Stroke:SetColorTexture(0.2, 0.22, 0.28, 0.3)
-    else
-        self.BG:SetColorTexture(0.08, 0.09, 0.12, 0.95)
-        self.Stroke:SetColorTexture(0.2, 0.22, 0.28, 1.0)
+    local t = XPBoostDB.isTransparent
+    for _, f in ipairs(self.Surfaces) do
+        local fa, ea
+        if f.isMain then
+            fa, ea = t and 0.15 or 0.97, t and 0.35 or 1
+        else
+            fa, ea = t and 0.40 or 1, t and 0.45 or 1
+        end
+        f:SetBackdropColor(f.fill[1], f.fill[2], f.fill[3], fa)
+        f:SetBackdropBorderColor(f.edge[1], f.edge[2], f.edge[3], ea)
+    end
+    if self.OpacGlyph then
+        self.OpacGlyph:SetBackdropColor(COL.accent[1], COL.accent[2], COL.accent[3], t and 0 or 1)
     end
 end
 
-function UI:GetWaypointBtn(index)
-    if not self.WayButtons[index] then
-        local btn = CreateFrame("Button", nil, self.StepBox, "UIPanelButtonTemplate")
-        btn:SetSize(35, 16)
-        btn:SetText(L["PIN"])
-        self.WayButtons[index] = btn
+---------------------------------------------------------
+-- SCALING & LAYOUT
+---------------------------------------------------------
+function UI:ApplyScale(w, h)
+    local s = math.max(0.85, math.min(1.4, math.min(w / BASE_W, h / BASE_H)))
+    self.S = s
+
+    for _, f in ipairs(self.Fonts) do
+        f.fs:SetFont(FONT, math.max(7, math.floor(f.size * s + 0.5)), f.flags)
     end
-    return self.WayButtons[index]
+
+    self.Header:SetHeight(math.floor(30 * s))
+    self.Hero:SetHeight(math.floor(64 * s))
+    self.Bar:ClearAllPoints()
+    self.Bar:SetPoint("TOPLEFT", self.Hero, "TOPLEFT", 0, -math.floor(38 * s))
+    self.Bar:SetPoint("TOPRIGHT", self.Hero, "TOPRIGHT", 0, -math.floor(38 * s))
+    self.XPText:ClearAllPoints()
+    self.XPText:SetPoint("BOTTOMRIGHT", self.Hero, "TOPRIGHT", 0, -math.floor(33 * s))
+    self.BuffH = math.floor(70 * s)
+    self.MidPanel:SetHeight(self.BuffH)
+
+    self.Card:ClearAllPoints()
+    self.Card:SetPoint("TOPLEFT", self.MidPanel, "BOTTOMLEFT", 0, -8)
+    self.Card:SetPoint("BOTTOMRIGHT", self.Main, "BOTTOMRIGHT", -12, math.floor(42 * s))
+
+    local bh = math.floor(22 * s)
+    self.NextBtn:SetHeight(bh); self.PrevBtn:SetHeight(bh)
+    self.NextBtn:Fit(76); self.PrevBtn:Fit(76)
+    self.CloseBtn:SetSize(bh, bh); self.OpacBtn:SetSize(bh, bh)
+    self.LocText:SetWidth(math.max(40, w - 12 - 18 - self.NextBtn:GetWidth() - 6 - self.PrevBtn:GetWidth() - 8))
+
+    local iconS = math.floor(26 * math.min(s, 1.3))
+    for i = 1, 5 do self.Buffs[i].icon:SetSize(iconS, iconS) end
 end
 
-function UI:GetMapBtn(index)
-    if not self.MapButtons[index] then
-        local btn = CreateFrame("Button", nil, self.StepBox, "UIPanelButtonTemplate")
-        btn:SetSize(35, 16)
-        btn:SetText(L["MAP"])
-        self.MapButtons[index] = btn
-    end
-    return self.MapButtons[index]
-end
-
-function UI:GetLineFS(index)
-    if not self.Lines[index] then
-        local fs = self.StepBox:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        fs:SetJustifyH("LEFT")
-        self.Lines[index] = fs
-    end
-    return self.Lines[index]
-end
-
-function UI:SetFontHeight(fs, base, scale)
-    local path, _, flags = fs:GetFont()
-    fs:SetFont(path, math.max(6, math.floor(base * scale + 0.5)), flags)
-end
-
-function UI:Scale(w, h)
-    local s = math.min(w / 340, h / 280)
-    self:SetFontHeight(self.CurLvl, 26, s)
-    self:SetFontHeight(self.NextLvl, 14, s)
-    self:SetFontHeight(self.QCount, 10, s)
-    self:SetFontHeight(self.XPText, 10, s)
-    self:SetFontHeight(self.BotInfo, 10, s)
-    self:SetFontHeight(self.StepTitle, 11, s)
-    self:SetFontHeight(self.MsgText, 8, s)
-
-    local iconS = math.floor(28 * s)
-    local spacing = self.MidPanel:GetWidth() / 5
+function UI:LayoutBuffs()
+    local shown = {}
     for i = 1, 5 do
-        self.Buffs[i].icon:SetSize(iconS, iconS)
-        self:SetFontHeight(self.Buffs[i].txt, 10, s)
-        self:SetFontHeight(self.Buffs[i].status, 8, s)
-        self.Buffs[i]:SetPoint("CENTER", self.MidPanel, "LEFT", spacing * (i - 0.5), 0)
+        local chip = self.Buffs[i]
+        if chip.visible then shown[#shown + 1] = chip else chip:Hide() end
+    end
+    local n = #shown
+    if n == 0 then return end
+
+    local gap = 6
+    local totalW = self.Main:GetWidth() - 24
+    local w = math.floor((totalW - gap * (n - 1)) / n)
+    for k, chip in ipairs(shown) do
+        chip:ClearAllPoints()
+        chip:SetPoint("TOPLEFT", self.MidPanel, "TOPLEFT", (k - 1) * (w + gap), 0)
+        chip:SetSize(w, self.BuffH)
+        chip.status:SetWidth(w - 4)
+        chip:Show()
+    end
+end
+
+function UI:LayoutSegments()
+    local n = #self.Segments
+    local gap = 3
+    local totalW = self.Main:GetWidth() - 24 - 20
+    local w = math.max(4, math.floor((totalW - gap * (n - 1)) / n))
+    for i, seg in ipairs(self.Segments) do
+        seg:ClearAllPoints()
+        seg:SetPoint("LEFT", self.SegHolder, "LEFT", (i - 1) * (w + gap), 0)
+        seg:SetWidth(w)
+    end
+end
+
+---------------------------------------------------------
+-- STEP RENDERING
+---------------------------------------------------------
+function UI:GetRow(i)
+    local row = self.Rows[i]
+    if row then return row end
+
+    row = CreateFrame("Frame", nil, self.StepBox)
+    row.dot = row:CreateTexture(nil, "ARTWORK")
+    row.dot:SetSize(8, 8)
+    row.dot:SetTexture(WHITE); row.dot:SetMask(CIRCLE)
+
+    row.icon = row:CreateTexture(nil, "ARTWORK")
+    row.icon:SetSize(20, 20)
+    row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+    row.text = self:Text(row, 11, COL.text)
+    row.text:SetJustifyH("LEFT")
+    row.text:SetJustifyV("TOP")
+    row.text:SetWordWrap(true)
+
+    row.sep = row:CreateTexture(nil, "BACKGROUND")
+    row.sep:SetHeight(1)
+    row.sep:SetPoint("BOTTOMLEFT", 0, 0)
+    row.sep:SetPoint("BOTTOMRIGHT", 0, 0)
+    row.sep:SetColorTexture(1, 1, 1, 0.05)
+
+    row.pin = self:NewButton(row, L["PIN"], "default", 9)
+    row.map = self:NewButton(row, L["MAP"], "default", 9)
+    row.pin:SetHeight(18); row.map:SetHeight(18)
+
+    self.Rows[i] = row
+    return row
+end
+
+local function OpenMap(mapID)
+    if WorldMapFrame then
+        if not WorldMapFrame:IsShown() then ShowUIPanel(WorldMapFrame) end
+        WorldMapFrame:SetMapID(mapID)
+    end
+end
+
+function UI:RenderStep()
+    for _, r in ipairs(self.Rows) do r:Hide() end
+
+    local stepIdx = XPBoostDB.currentStep or 1
+    local sData = ROUTE_STEPS[stepIdx]
+    if not sData then return end
+
+    local total = #ROUTE_STEPS
+    self.StepTitle:SetText(sData.title)
+    self.StepCount:SetText(stepIdx .. " / " .. total)
+
+    for i, seg in ipairs(self.Segments) do
+        if i < stepIdx then
+            seg.tex:SetColorTexture(COL.accent[1], COL.accent[2], COL.accent[3], 0.5)
+        elseif i == stepIdx then
+            seg.tex:SetColorTexture(COL.accent[1], COL.accent[2], COL.accent[3], 1)
+        else
+            seg.tex:SetColorTexture(1, 1, 1, 0.12)
+        end
     end
 
-    self.StepIcon:SetSize(math.floor(16 * s), math.floor(16 * s))
-    for _, btn in ipairs(self.WayButtons) do btn:SetSize(math.floor(35 * s), math.floor(16 * s)) end
-    for _, btn in ipairs(self.MapButtons) do btn:SetSize(math.floor(38 * s), math.floor(16 * s)) end
-    self.NextBtn:SetSize(math.floor(90 * s), math.floor(20 * s))
-    self.PrevBtn:SetSize(math.floor(90 * s), math.floor(20 * s))
+    self.PrevBtn:SetEnabled(stepIdx > 1)
+    self.NextBtn:SetEnabled(stepIdx < total)
+    self.PrevBtn:Paint(); self.NextBtn:Paint()
+
+    local box = self.StepBox
+    local boxW = self.Main:GetWidth() - 24 - 20
+    local y, ri = 0, 1
+
+    local function AddRow(o)
+        local row = self:GetRow(ri)
+        ri = ri + 1
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -y)
+        row:SetWidth(boxW)
+
+        local inset = 16
+        row.dot:Hide(); row.icon:Hide()
+        if o.icon then
+            row.icon:SetTexture(o.icon)
+            row.icon:ClearAllPoints()
+            row.icon:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -4)
+            row.icon:Show()
+            inset = 28
+        else
+            local c = o.color or COL.accent
+            row.dot:SetVertexColor(c[1], c[2], c[3])
+            row.dot:ClearAllPoints()
+            row.dot:SetPoint("TOPLEFT", row, "TOPLEFT", 1, -9)
+            row.dot:Show()
+        end
+
+        row.pin:Hide(); row.map:Hide()
+        local btnArea = 0
+        if o.waypoint then
+            local wp = o.waypoint
+            row.map:Fit(34); row.pin:Fit(34)
+            row.map:ClearAllPoints(); row.map:SetPoint("TOPRIGHT", row, "TOPRIGHT", 0, -4)
+            row.pin:ClearAllPoints(); row.pin:SetPoint("RIGHT", row.map, "LEFT", -4, 0)
+            row.pin:SetScript("OnClick", function()
+                if C_Map and C_Map.SetUserWaypoint then
+                    C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(wp.mapID, wp.x, wp.y))
+                    if o.questName then
+                        print(string.format(L["WAYPOINT_SET_QUEST"], o.questName, wp.mapID, wp.x * 100, wp.y * 100))
+                    else
+                        print(string.format(L["WAYPOINT_SET"], wp.mapID, wp.x * 100, wp.y * 100))
+                    end
+                end
+            end)
+            row.map:SetScript("OnClick", function() OpenMap(wp.mapID) end)
+            row.pin:Show(); row.map:Show()
+            btnArea = row.pin:GetWidth() + row.map:GetWidth() + 4 + 8
+        end
+
+        local tc = o.dim and COL.muted or COL.text
+        row.text:SetTextColor(tc[1], tc[2], tc[3])
+        row.text:ClearAllPoints()
+        row.text:SetPoint("TOPLEFT", row, "TOPLEFT", inset, -5)
+        row.text:SetWidth(math.max(40, boxW - inset - btnArea))
+        row.text:SetText(o.text)
+
+        local h = math.max(o.icon and 30 or 26, math.ceil(row.text:GetStringHeight()) + 12)
+        row:SetHeight(h)
+        row:Show()
+        y = y + h
+    end
+
+    if sData.text then
+        AddRow({ text = sData.text, icon = sData.icon, waypoint = sData.waypoint })
+    end
+
+    if sData.quests then
+        for _, q in ipairs(sData.quests) do
+            local qName = q.customName or C_QuestLog.GetTitleForQuestID(q.id)
+            if not qName or qName == "" then qName = L["QUEST_PREFIX"] .. (q.id or 0) end
+
+            local state = QuestState(q)
+            AddRow({
+                text = string.format(L["ACCEPT_QUEST"], qName),
+                color = STATE_COLOR[state],
+                dim = (state == "done"),
+                questName = qName,
+                waypoint = (q.mapID and q.x and q.y) and { mapID = q.mapID, x = q.x, y = q.y } or nil,
+            })
+        end
+    end
+end
+
+---------------------------------------------------------
+-- DATA UPDATE
+---------------------------------------------------------
+local BUFF_STATE = { active = COL.good, item = COL.warn, off = COL.bad, closed = COL.muted }
+
+local function SetBuff(chip, icon, pct, status, state)
+    chip.icon:SetTexture(icon)
+    chip.icon:SetDesaturated(state == "off" or state == "closed")
+    chip.pct:SetText(pct)
+    chip.status:SetText(status)
+    local c = BUFF_STATE[state]
+    chip.accentBar:SetColorTexture(c[1], c[2], c[3], state == "closed" and 0.4 or 0.9)
 end
 
 function UI:Update()
-    if not self.Main:IsShown() then return end
+    if not self.Main or not self.Main:IsShown() then return end
     self:ApplyTheme()
+    self:ApplyScale(self.Main:GetWidth(), self.Main:GetHeight())
 
+    -- level & XP
     local lvl = UnitLevel("player")
     self.CurLvl:SetText(lvl)
 
     local pendingXP = StepEngine:CalculatePendingXP()
     local cap = StepEngine.XPTable[lvl] or 592980
     local estLvl = lvl + math.floor((UnitXP("player") + pendingXP) / cap)
-    self.NextLvl:SetText("-> " .. estLvl .. " lvl")
+    local nc = (estLvl > lvl) and COL.good or COL.muted
+    self.NextLvl:SetTextColor(nc[1], nc[2], nc[3])
+    self.NextLvl:SetText("» " .. estLvl .. " lvl")
+
+    local curXP, maxXP = UnitXP("player") or 0, UnitXPMax("player") or 0
+    if maxXP > 0 then
+        self.XPBar:SetMinMaxValues(0, maxXP); self.XPBar:SetValue(curXP)
+        self.PendBar:SetMinMaxValues(0, maxXP); self.PendBar:SetValue(math.min(maxXP, curXP + pendingXP))
+    else
+        self.XPBar:SetValue(0); self.PendBar:SetValue(0)
+    end
 
     local avail, ready, done, total = StepEngine:ScanQuests()
     self.QCount:SetText(string.format(L["QUESTS_SUMMARY"], total, avail, ready, done))
     self.XPText:SetText(string.format(L["READY_XP"], BreakUpLargeNumbers(pendingXP)))
 
+    -- buffs
     local currentZone = C_Map.GetBestMapForUnit("player")
     local inSilvermoon = (currentZone == 2393)
 
     local b1 = StepEngine:HasAura(StepEngine.Spells.Winds)
-    if b1 then
-        self.Buffs[1]:Show()
-        self.Buffs[1].icon:SetTexture(6439633)
-        self.Buffs[1].txt:SetText("+20%")
-        self.Buffs[1].status:SetText(L["ACTIVE"])
-    else
-        self.Buffs[1]:Hide()
-    end
+    self.Buffs[1].visible = b1
+    if b1 then SetBuff(self.Buffs[1], 6439633, "+20%", L["ACTIVE"], "active") end
 
     local b2 = StepEngine:HasAura(StepEngine.Spells.Surge)
-    self.Buffs[2].icon:SetTexture("Interface\\Icons\\inv_potion_20")
-    self.Buffs[2].txt:SetText("+10%")
+    self.Buffs[2].visible = true
     if b2 then
-        self.Buffs[2].status:SetText(L["ACTIVE"])
+        SetBuff(self.Buffs[2], "Interface\\Icons\\inv_potion_20", "+10%", L["ACTIVE"], "active")
+    elseif SafeGetItemCount(239142) > 0 then
+        SetBuff(self.Buffs[2], "Interface\\Icons\\inv_potion_20", "+10%", L["HAS_ITEM"], "item")
     else
-        local hasItem = SafeGetItemCount(239142) > 0
-        self.Buffs[2].status:SetText(hasItem and L["HAS_ITEM"] or L["NO"])
+        SetBuff(self.Buffs[2], "Interface\\Icons\\inv_potion_20", "+10%", L["NO"], "off")
     end
 
     local wmA = StepEngine:HasAura(StepEngine.Spells.WmA)
     local wmB = StepEngine:HasAura(StepEngine.Spells.WmB)
+    self.Buffs[3].visible = true
     if inSilvermoon then
-        self.Buffs[3].icon:SetTexture("Interface\\Icons\\achievement_legionpvptier4")
-        self.Buffs[3].txt:SetText("+10%")
-        self.Buffs[3].status:SetText(L["NO_CITY"])
+        SetBuff(self.Buffs[3], "Interface\\Icons\\achievement_legionpvptier4", "+10%", L["NO_CITY"], "closed")
     else
-        local activeWM = wmA or wmB
-        self.Buffs[3].icon:SetTexture(wmB and "Interface\\Icons\\achievement_legionpvptier3" or "Interface\\Icons\\achievement_legionpvptier4")
-        self.Buffs[3].txt:SetText("+10%")
-        self.Buffs[3].status:SetText(activeWM and L["ACTIVE"] or L["NO"])
+        local wmIcon = wmB and "Interface\\Icons\\achievement_legionpvptier3" or "Interface\\Icons\\achievement_legionpvptier4"
+        local on = wmA or wmB
+        SetBuff(self.Buffs[3], wmIcon, "+10%", on and L["ACTIVE"] or L["NO"], on and "active" or "off")
     end
 
     local mPct = StepEngine:GetMentorPercent()
-    self.Buffs[4].icon:SetTexture("Interface\\Icons\\achievement_explore_argus")
-    self.Buffs[4].txt:SetText(mPct > 0 and ("+" .. mPct .. "%") or "")
-    self.Buffs[4].status:SetText(mPct > 0 and L["ACTIVE"] or L["NO"])
+    self.Buffs[4].visible = true
+    SetBuff(self.Buffs[4], "Interface\\Icons\\achievement_explore_argus",
+        mPct > 0 and ("+" .. mPct .. "%") or "–",
+        mPct > 0 and L["ACTIVE"] or L["NO"], mPct > 0 and "active" or "off")
 
     local dmfActive = StepEngine:IsDarkmoonActive()
     local b5 = StepEngine:HasAura(StepEngine.Spells.DMF)
-    self.Buffs[5].icon:SetTexture(237554)
-    self.Buffs[5].txt:SetText("+10%")
-    self.Buffs[5].status:SetText(dmfActive and (b5 and L["ACTIVE"] or L["NO"]) or L["CLOSED"])
-
-    local sub = GetSubZoneText()
-    local zone = GetZoneText()
-    local loc = (zone ~= "" and zone or L["UNKNOWN"]) .. (sub ~= "" and " (" .. sub .. ")" or "")
-    self.BotInfo:SetText(string.format("%s: |cffffd100%d lvl|r | %s: |cffffd100%s|r", L["CHARACTER"], lvl, L["LOCATION"], loc))
-
-    for _, btn in ipairs(self.WayButtons) do btn:Hide() end
-    for _, btn in ipairs(self.MapButtons) do btn:Hide() end
-    for _, line in ipairs(self.Lines) do line:Hide() end
-    self.StepIcon:Hide()
-
-    local stepIdx = XPBoostDB.currentStep or 1
-    local sData = ROUTE_STEPS[stepIdx]
-
-    if sData then
-        self.StepTitle:SetText(sData.title)
-        local lineIdx, btnIdx = 1, 1
-        local lastFrame = nil
-
-        if sData.text then
-            local line = self:GetLineFS(lineIdx)
-            line:SetText(sData.text)
-            line:ClearAllPoints()
-
-            if sData.icon then
-                self.StepIcon:SetTexture(sData.icon)
-                self.StepIcon:ClearAllPoints()
-                self.StepIcon:SetPoint("TOPLEFT", self.StepBox, "TOPLEFT", 0, 0)
-                self.StepIcon:Show()
-                line:SetPoint("LEFT", self.StepIcon, "RIGHT", 4, 0)
-            else
-                line:SetPoint("TOPLEFT", self.StepBox, "TOPLEFT", 0, 0)
-            end
-            line:Show()
-            lastFrame = line
-            lineIdx = lineIdx + 1
-
-            if sData.waypoint then
-                local wBtn = self:GetWaypointBtn(btnIdx)
-                wBtn:ClearAllPoints()
-                wBtn:SetPoint("LEFT", line, "RIGHT", 6, 0)
-                wBtn:SetScript("OnClick", function()
-                    if C_Map and C_Map.SetUserWaypoint then
-                        local pt = UiMapPoint.CreateFromCoordinates(sData.waypoint.mapID, sData.waypoint.x, sData.waypoint.y)
-                        C_Map.SetUserWaypoint(pt)
-                        print(string.format(L["WAYPOINT_SET"], sData.waypoint.mapID, sData.waypoint.x * 100, sData.waypoint.y * 100))
-                    end
-                end)
-                wBtn:Show()
-
-                local mBtn = self:GetMapBtn(btnIdx)
-                mBtn:ClearAllPoints()
-                mBtn:SetPoint("LEFT", wBtn, "RIGHT", 4, 0)
-                mBtn:SetScript("OnClick", function()
-                    if WorldMapFrame then
-                        if not WorldMapFrame:IsShown() then
-                            ShowUIPanel(WorldMapFrame)
-                        end
-                        WorldMapFrame:SetMapID(sData.waypoint.mapID)
-                    end
-                end)
-                mBtn:Show()
-
-                btnIdx = btnIdx + 1
-            end
-        end
-
-        if sData.quests then
-            for _, q in ipairs(sData.quests) do
-                local qName = q.customName or C_QuestLog.GetTitleForQuestID(q.id)
-                if not qName or qName == "" then qName = L["QUEST_PREFIX"] .. (q.id or 0) end
-
-                local line = self:GetLineFS(lineIdx)
-                line:SetText(string.format(L["ACCEPT_QUEST"], qName))
-                line:ClearAllPoints()
-
-                if lastFrame then
-                    line:SetPoint("TOPLEFT", lastFrame, "BOTTOMLEFT", 0, -4)
-                else
-                    line:SetPoint("TOPLEFT", self.StepBox, "TOPLEFT", 0, 0)
-                end
-                line:Show()
-
-                if q.mapID and q.x and q.y then
-                    local wBtn = self:GetWaypointBtn(btnIdx)
-                    wBtn:ClearAllPoints()
-                    wBtn:SetPoint("LEFT", line, "RIGHT", 6, 0)
-                    wBtn:SetScript("OnClick", function()
-                        if C_Map and C_Map.SetUserWaypoint then
-                            local pt = UiMapPoint.CreateFromCoordinates(q.mapID, q.x, q.y)
-                            C_Map.SetUserWaypoint(pt)
-                            print(string.format(L["WAYPOINT_SET_QUEST"], qName, q.mapID, q.x * 100, q.y * 100))
-                        end
-                    end)
-                    wBtn:Show()
-
-                    local mBtn = self:GetMapBtn(btnIdx)
-                    mBtn:ClearAllPoints()
-                    mBtn:SetPoint("LEFT", wBtn, "RIGHT", 4, 0)
-                    mBtn:SetScript("OnClick", function()
-                        if WorldMapFrame then
-                            if not WorldMapFrame:IsShown() then
-                                ShowUIPanel(WorldMapFrame)
-                            end
-                            WorldMapFrame:SetMapID(q.mapID)
-                        end
-                    end)
-                    mBtn:Show()
-
-                    btnIdx = btnIdx + 1
-                end
-
-                lastFrame = line
-                lineIdx = lineIdx + 1
-            end
-        end
+    self.Buffs[5].visible = true
+    if dmfActive then
+        SetBuff(self.Buffs[5], 237554, "+10%", b5 and L["ACTIVE"] or L["NO"], b5 and "active" or "off")
+    else
+        SetBuff(self.Buffs[5], 237554, "+10%", L["CLOSED"], "closed")
     end
+    self:LayoutBuffs()
 
-    self.MsgText:SetText("XP Boost Tracker v1.7.4")
-    self:Scale(self.Main:GetWidth(), self.Main:GetHeight())
+    -- location
+    local sub, zone = GetSubZoneText(), GetZoneText()
+    local loc = (zone ~= "" and zone or L["UNKNOWN"]) .. (sub ~= "" and (" · " .. sub) or "")
+    self.LocText:SetText(string.format("%s: %s%s|r", L["LOCATION"], Hex(COL.text), loc))
+
+    -- route
+    self:LayoutSegments()
+    self:RenderStep()
 end
 
 ---------------------------------------------------------
@@ -907,27 +1193,32 @@ end
 ---------------------------------------------------------
 local function CreateNativeMinimapButton()
     local btn = CreateFrame("Button", "XPBoostMinimapButton", Minimap)
-    btn:SetSize(31, 31)
+    btn:SetSize(28, 28)
+    btn:SetFrameStrata("MEDIUM")
     btn:SetFrameLevel(Minimap:GetFrameLevel() + 10)
-    btn:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
 
-    local icon = btn:CreateTexture(nil, "BACKGROUND")
-    icon:SetSize(20, 20)
-    icon:SetPoint("CENTER")
-    icon:SetTexture("Interface\\Icons\\XP_Icon")
-    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    local ring = btn:CreateTexture(nil, "BACKGROUND")
+    ring:SetAllPoints()
+    ring:SetTexture(WHITE); ring:SetMask(CIRCLE)
+    ring:SetVertexColor(COL.accent[1], COL.accent[2], COL.accent[3], 0.9)
 
-    local border = btn:CreateTexture(nil, "OVERLAY")
-    border:SetSize(53, 53)
-    border:SetPoint("TOPLEFT")
-    border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+    local fill = btn:CreateTexture(nil, "BORDER")
+    fill:SetPoint("TOPLEFT", 2, -2)
+    fill:SetPoint("BOTTOMRIGHT", -2, 2)
+    fill:SetTexture(WHITE); fill:SetMask(CIRCLE)
+    fill:SetVertexColor(0.06, 0.07, 0.10, 1)
+
+    local label = btn:CreateFontString(nil, "OVERLAY")
+    label:SetFont(FONT, 10, "OUTLINE")
+    label:SetPoint("CENTER", 0, 0)
+    label:SetText("XP")
+    label:SetTextColor(COL.text[1], COL.text[2], COL.text[3])
 
     local function UpdatePosition()
         local angle = math.rad(XPBoostDB.minimapPos or 45)
         local radius = 103
-        local x = math.cos(angle) * radius
-        local y = math.sin(angle) * radius
-        btn:SetPoint("CENTER", Minimap, "CENTER", x, y)
+        btn:ClearAllPoints()
+        btn:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle) * radius, math.sin(angle) * radius)
     end
 
     btn:RegisterForDrag("LeftButton")
@@ -937,32 +1228,26 @@ local function CreateNativeMinimapButton()
             local cx, cy = GetCursorPosition()
             local scale = Minimap:GetEffectiveScale()
             cx, cy = cx / scale, cy / scale
-
-            local deg = math.deg(math.atan2(cy - my, cx - mx))
-            XPBoostDB.minimapPos = deg
+            XPBoostDB.minimapPos = math.deg(math.atan2(cy - my, cx - mx))
             UpdatePosition()
         end)
     end)
-
-    btn:SetScript("OnDragStop", function(self)
-        self:SetScript("OnUpdate", nil)
-    end)
+    btn:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
 
     btn:SetScript("OnClick", function(_, button)
-        if button == "LeftButton" then
-            UI:Toggle()
-        end
+        if button == "LeftButton" then UI:Toggle() end
     end)
 
     btn:SetScript("OnEnter", function(self)
+        ring:SetVertexColor(COL.accent2[1], COL.accent2[2], COL.accent2[3], 1)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         GameTooltip:AddLine(L["TOOLTIP_TITLE"], 1, 1, 1)
-        GameTooltip:AddLine(L["TOOLTIP_TOGGLE"], 0.2, 0.8, 1)
+        GameTooltip:AddLine(L["TOOLTIP_TOGGLE"], COL.accent[1], COL.accent[2], COL.accent[3])
         GameTooltip:AddLine(L["TOOLTIP_DRAG"], 0.6, 0.6, 0.6)
         GameTooltip:Show()
     end)
-
     btn:SetScript("OnLeave", function()
+        ring:SetVertexColor(COL.accent[1], COL.accent[2], COL.accent[3], 0.9)
         GameTooltip:Hide()
     end)
 
@@ -1016,12 +1301,18 @@ listener:RegisterEvent("ADDON_LOADED")
 listener:RegisterEvent("PLAYER_LEVEL_UP")
 listener:RegisterEvent("QUEST_LOG_UPDATE")
 listener:RegisterEvent("QUEST_DATA_LOAD_RESULT")
-listener:RegisterEvent("UNIT_AURA")
+listener:RegisterUnitEvent("UNIT_AURA", "player")
 listener:RegisterEvent("BAG_UPDATE")
 listener:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 
 listener:SetScript("OnEvent", function(_, event, arg1)
-    if event == "ADDON_LOADED" and arg1 == addonName then
+    if event == "ADDON_LOADED" then
+        if arg1 ~= addonName then return end
+        XPBoostDB = XPBoostDB or {}
+        local defaults = { lastPlayerMessage = "", currentStep = 1, isTransparent = false, minimapPos = 45 }
+        for k, v in pairs(defaults) do
+            if XPBoostDB[k] == nil then XPBoostDB[k] = v end
+        end
         UI:Construct()
         CreateNativeMinimapButton()
     else
