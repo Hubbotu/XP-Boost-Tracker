@@ -55,6 +55,18 @@ local L = {
     ["TOOLTIP_TITLE"] = "XP Boost Tracker",
     ["TOOLTIP_TOGGLE"] = "Left-Click to toggle window",
     ["TOOLTIP_DRAG"] = "Drag to move icon",
+    ["UPGRADE"] = "Upgrade",
+    ["EVENT_TITLE"] = "Seasonal bonus: +10% XP & reputation",
+    ["EVENT_DATES"] = "Event: Nov 17 - Dec 8, 2026",
+    ["EVENT_UPGRADE_HINT"] = "Complete «%s» (Yllana, Tanaris) for another +10% for 12 hours.",
+    ["EVENT_CLICK"] = "Click to set waypoint to the quest giver",
+    ["TW_BONUS"] = "Experience bonus: +%d%%",
+    ["TW_UPGRADE_HINT"] = "This buff can be upgraded. Reaching the 4th stack replaces it with %s (+30%%).",
+    ["TW_MAX"] = "Maximum level reached. It cannot be upgraded further.",
+    ["TW_UNTIL"] = "Available until Jan 27, 2027",
+    ["SW_BONUS"] = "Experience bonus: +10%",
+    ["SW_UNLOCKED"] = "Unlocked: %d/4",
+    ["SW_HINT"] = "Unlocked through achievements.",
 
     -- Steps texts
     ["STEP_1_TEXT"] = "Set Hearthstone to the inn.",
@@ -91,6 +103,18 @@ if clientLocale == "ruRU" then
     L["TOOLTIP_TITLE"] = "XP Boost Tracker"
     L["TOOLTIP_TOGGLE"] = "ЛКМ: открыть/закрыть окно"
     L["TOOLTIP_DRAG"] = "Зажмите для перемещения иконки"
+    L["UPGRADE"] = "Улучшить"
+    L["EVENT_TITLE"] = "Сезонный бонус: +10% опыта и репутации"
+    L["EVENT_DATES"] = "Событие: 17 нояб. - 8 дек. 2026"
+    L["EVENT_UPGRADE_HINT"] = "Выполните «%s» (Иллана, Танарис), чтобы получить ещё +10% на 12 часов."
+    L["EVENT_CLICK"] = "Клик: поставить метку на выдающего задание"
+    L["TW_BONUS"] = "Бонус к опыту: +%d%%"
+    L["TW_UPGRADE_HINT"] = "Эту награду можно улучшить. На 4-м уровне она сменится на «%s» (+30%%)."
+    L["TW_MAX"] = "Достигнут максимальный уровень. Дальнейшее улучшение невозможно."
+    L["TW_UNTIL"] = "Доступно до 27 янв. 2027"
+    L["SW_BONUS"] = "Бонус к опыту: +10%"
+    L["SW_UNLOCKED"] = "Открыто: %d/4"
+    L["SW_HINT"] = "Открывается за достижения."
 
     L["STEP_1_TEXT"] = "Зафиксируйте камень возвращения в таверне."
     L["STEP_4_TEXT"] = "Используйте камень возвращения в Луносвет."
@@ -251,13 +275,37 @@ end
 ---------------------------------------------------------
 -- DATA ENGINE & CONSTANTS
 ---------------------------------------------------------
+local function RealmDate()
+    local d = C_DateAndTime and C_DateAndTime.GetCurrentCalendarTime and C_DateAndTime.GetCurrentCalendarTime()
+    if d and d.year then return d.year, d.month, d.monthDay, d.weekday end
+    local t = date("*t")
+    return t.year, t.month, t.day, t.wday
+end
+
+local function RealmDateNumber()
+    local y, m, d = RealmDate()
+    return y * 10000 + m * 100 + d
+end
+
+-- Darkmoon Faire: { month, firstDay, lastDay }
+local DMF_SCHEDULE = {
+    [2027] = {
+        { 1, 3, 9 }, { 2, 7, 13 }, { 3, 7, 13 }, { 4, 4, 10 }, { 5, 2, 8 }, { 6, 6, 12 },
+        { 7, 4, 10 }, { 8, 1, 7 }, { 9, 5, 11 }, { 10, 3, 9 }, { 11, 7, 13 }, { 12, 5, 11 },
+    },
+}
+
 local StepEngine = {
     Tag = L["TAG"],
     XPTable = {
         [80] = 403725, [81] = 423390, [82] = 443395, [83] = 463740, [84] = 484430,
         [85] = 505455, [86] = 526825, [87] = 548535, [88] = 570590, [89] = 592980,
     },
-    Spells = { Winds = 1214848, Surge = 1221184, DMF = 46668, WmA = 269083, WmB = 282559 },
+    Spells = {
+        Winds = 1214848, Surge = 1221184, DMF = 46668, WmA = 269083, WmB = 282559,
+        Timeways = 1269517, Mastery = 1269518, Storied = 1327239,
+    },
+    StoriedAchievements = { 64422, 64419, 64420, 64421 },
     Mentors = { 42332, 42331, 42330, 42329, 42328 },
     MentorBonusMap = { [42332] = 25, [42331] = 20, [42330] = 15, [42329] = 10, [42328] = 5 },
 
@@ -281,6 +329,27 @@ function StepEngine:HasAura(spellID)
     return false
 end
 
+-- Returns found, stacks (stacks is 0 for non-stacking auras)
+function StepEngine:GetAuraStacks(spellID)
+    if C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID then
+        local ok, aura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, spellID)
+        if ok and aura then
+            local okS, n = pcall(function() return math.max(0, aura.applications or 0) end)
+            return true, okS and n or 0
+        end
+    end
+    return false, 0
+end
+
+function StepEngine:GetStoriedCount()
+    local n = 0
+    for _, achID in ipairs(self.StoriedAchievements) do
+        local _, _, _, completed = GetAchievementInfo(achID)
+        if completed then n = n + 1 end
+    end
+    return n
+end
+
 function StepEngine:GetMentorPercent()
     for _, achID in ipairs(self.Mentors) do
         local _, _, _, completed = GetAchievementInfo(achID)
@@ -290,9 +359,16 @@ function StepEngine:GetMentorPercent()
 end
 
 function StepEngine:IsDarkmoonActive()
-    local d = date("*t")
-    local firstSun = ((8 - d.wday) % 7) + 1
-    return d.day >= firstSun and d.day <= (firstSun + 6)
+    local y, m, d, wday = RealmDate()
+    local sched = DMF_SCHEDULE[y]
+    if sched then
+        local e = sched[m]
+        return e ~= nil and d >= e[2] and d <= e[3]
+    end
+    -- fallback for other years: first Sunday of the month through the following Saturday
+    local wdayOf1st = ((wday - 1 - (d - 1)) % 7) + 1
+    local firstSun = ((8 - wdayOf1st) % 7) + 1
+    return d >= firstSun and d <= (firstSun + 6)
 end
 
 function StepEngine:IsQuestReady(qID)
@@ -457,7 +533,7 @@ local ROUTE_STEPS = {
 local FONT   = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"   -- locale-aware (Cyrillic etc.)
 local WHITE  = "Interface\\Buttons\\WHITE8x8"
 local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
-local VERSION = "v1.8.0"
+local VERSION = "v1.9.0"
 
 local COL = {
     bg      = { 0.055, 0.062, 0.085 },
@@ -478,7 +554,36 @@ local function Hex(c)
         math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5), math.floor(c[3] * 255 + 0.5))
 end
 
-local BASE_W, BASE_H = 360, 380
+local BASE_W, BASE_H = 390, 380
+local DEFAULT_H, MIN_W, MIN_H = 430, 340, 400
+local NUM_BUFFS = 8
+
+-- Seasonal event: +10% XP/rep, upgradeable via a quest in Tanaris (+10% for 12h)
+local EVENT = {
+    startDate = 20261117, endDate = 20261208,   -- inclusive, YYYYMMDD (realm time)
+    baseSpell = 455020, icon = 136235,
+    upgradeSpell = 455050,
+    questID = 84616,
+    waypoint = { mapID = 71, x = 0.6280, y = 0.5060 },
+}
+
+local function IsEventWindow()
+    local n = RealmDateNumber()
+    return n >= EVENT.startDate and n <= EVENT.endDate
+end
+
+-- Knowledge of Timeways (+5/10/15%) -> Mastery of Timeways (+30%), available until endDate
+local TIMEWAYS = {
+    endDate = 20270127,
+    icon = 648749, masteryIcon = 1002574,
+    levels = { [0] = 5, [1] = 5, [2] = 10, [3] = 15 },   -- by aura stacks
+}
+local STORIED_ICON = 134800
+
+local function SpellName(id, fallback)
+    local n = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id)
+    return (n and n ~= "") and n or fallback
+end
 
 local UI = { Fonts = {}, Surfaces = {}, Rows = {}, Segments = {}, Buffs = {}, WayButtons = {}, MapButtons = {} }
 
@@ -580,7 +685,7 @@ local STATE_COLOR = { done = COL.good, ready = COL.warn, active = COL.accent, op
 function UI:Construct()
     local frame = self:Surface(UIParent, COL.bg, COL.border, "XPBoostMainFrame")
     frame.isMain = true
-    frame:SetSize(XPBoostDB.width or BASE_W, XPBoostDB.height or BASE_H)
+    frame:SetSize(math.max(MIN_W, XPBoostDB.width or BASE_W), math.max(MIN_H, XPBoostDB.height or DEFAULT_H))
     frame:SetFrameStrata("MEDIUM")
     frame:SetClampedToScreen(true)
     frame:SetMovable(true)
@@ -596,10 +701,10 @@ function UI:Construct()
     end
 
     if frame.SetResizeBounds then
-        frame:SetResizeBounds(320, 340, 640, 720)
+        frame:SetResizeBounds(MIN_W, MIN_H, 680, 760)
     else
-        frame:SetMinResize(320, 340)
-        frame:SetMaxResize(640, 720)
+        frame:SetMinResize(MIN_W, MIN_H)
+        frame:SetMaxResize(680, 760)
     end
     frame:Hide()
 
@@ -719,10 +824,11 @@ function UI:Construct()
 
     ---------------- buffs ----------------
     local mid = CreateFrame("Frame", nil, frame)
+    mid:SetHeight(70)
     mid:SetPoint("TOPLEFT", hero, "BOTTOMLEFT", 0, -8)
     mid:SetPoint("TOPRIGHT", hero, "BOTTOMRIGHT", 0, -8)
 
-    for i = 1, 5 do
+    for i = 1, NUM_BUFFS do
         local chip = self:Surface(mid, COL.panel, COL.border)
         local accentBar = chip:CreateTexture(nil, "ARTWORK")
         accentBar:SetHeight(2)
@@ -742,6 +848,63 @@ function UI:Construct()
 
         chip.accentBar, chip.icon, chip.pct, chip.status = accentBar, ico, pct, st
         self.Buffs[i] = chip
+    end
+
+    -- tooltips for the event chips (6: seasonal, 7: Timeways, 8: Storied Wisdom)
+    local good, warn, muted = COL.good, COL.warn, COL.muted
+    for _, idx in ipairs({ 6, 7, 8 }) do
+        local chip = self.Buffs[idx]
+        chip:EnableMouse(true)
+        chip:SetScript("OnEnter", function(s)
+            if not s.tip then return end
+            GameTooltip:SetOwner(s, "ANCHOR_TOP")
+            s.tip(GameTooltip)
+            GameTooltip:Show()
+        end)
+        chip:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end
+
+    -- 6: seasonal event, click pins the quest giver
+    self.Buffs[6].tip = function(tt)
+        local qn = C_QuestLog.GetTitleForQuestID(EVENT.questID)
+        if not qn or qn == "" then qn = L["QUEST_PREFIX"] .. EVENT.questID end
+        tt:AddLine(L["EVENT_TITLE"], 1, 1, 1)
+        tt:AddLine(L["EVENT_DATES"], muted[1], muted[2], muted[3])
+        tt:AddLine(string.format(L["EVENT_UPGRADE_HINT"], qn), warn[1], warn[2], warn[3], true)
+        tt:AddLine(L["EVENT_CLICK"], COL.accent[1], COL.accent[2], COL.accent[3], true)
+    end
+    self.Buffs[6]:SetScript("OnMouseUp", function()
+        local wp = EVENT.waypoint
+        if C_Map and C_Map.SetUserWaypoint then
+            C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(wp.mapID, wp.x, wp.y))
+            print(string.format(L["WAYPOINT_SET"], wp.mapID, wp.x * 100, wp.y * 100))
+        end
+    end)
+
+    -- 7: Knowledge / Mastery of Timeways
+    self.Buffs[7].tip = function(tt)
+        local info = self.Buffs[7].info or {}
+        local masteryName = SpellName(StepEngine.Spells.Mastery, "Mastery of Timeways")
+        if info.mode == "mastery" then
+            tt:AddLine(masteryName, 1, 1, 1)
+            tt:AddLine(string.format(L["TW_BONUS"], 30), good[1], good[2], good[3])
+            tt:AddLine(L["TW_MAX"], muted[1], muted[2], muted[3], true)
+        else
+            tt:AddLine(SpellName(StepEngine.Spells.Timeways, "Knowledge of Timeways"), 1, 1, 1)
+            local c = (info.mode == "tw") and good or muted
+            tt:AddLine(string.format(L["TW_BONUS"], info.pct or 5), c[1], c[2], c[3])
+            tt:AddLine(string.format(L["TW_UPGRADE_HINT"], masteryName), warn[1], warn[2], warn[3], true)
+        end
+        tt:AddLine(L["TW_UNTIL"], muted[1], muted[2], muted[3])
+    end
+
+    -- 8: Surge of Storied Wisdom
+    self.Buffs[8].tip = function(tt)
+        local info = self.Buffs[8].info or {}
+        tt:AddLine(SpellName(StepEngine.Spells.Storied, "Surge of Storied Wisdom"), 1, 1, 1)
+        tt:AddLine(L["SW_BONUS"], good[1], good[2], good[3])
+        tt:AddLine(string.format(L["SW_UNLOCKED"], info.count or 0), COL.accent[1], COL.accent[2], COL.accent[3])
+        tt:AddLine(L["SW_HINT"], muted[1], muted[2], muted[3], true)
     end
 
     ---------------- step card ----------------
@@ -891,8 +1054,6 @@ function UI:ApplyScale(w, h)
     self.Bar:SetPoint("TOPRIGHT", self.Hero, "TOPRIGHT", 0, -math.floor(38 * s))
     self.XPText:ClearAllPoints()
     self.XPText:SetPoint("BOTTOMRIGHT", self.Hero, "TOPRIGHT", 0, -math.floor(33 * s))
-    self.BuffH = math.floor(70 * s)
-    self.MidPanel:SetHeight(self.BuffH)
 
     self.Card:ClearAllPoints()
     self.Card:SetPoint("TOPLEFT", self.MidPanel, "BOTTOMLEFT", 0, -8)
@@ -903,30 +1064,36 @@ function UI:ApplyScale(w, h)
     self.NextBtn:Fit(76); self.PrevBtn:Fit(76)
     self.CloseBtn:SetSize(bh, bh); self.OpacBtn:SetSize(bh, bh)
     self.LocText:SetWidth(math.max(40, w - 12 - 18 - self.NextBtn:GetWidth() - 6 - self.PrevBtn:GetWidth() - 8))
-
-    local iconS = math.floor(26 * math.min(s, 1.3))
-    for i = 1, 5 do self.Buffs[i].icon:SetSize(iconS, iconS) end
 end
 
 function UI:LayoutBuffs()
     local shown = {}
-    for i = 1, 5 do
+    for i = 1, NUM_BUFFS do
         local chip = self.Buffs[i]
         if chip.visible then shown[#shown + 1] = chip else chip:Hide() end
     end
     local n = #shown
     if n == 0 then return end
 
+    local s = self.S or 1
     local gap = 6
+    local rows = (n > 6) and 2 or 1
+    local cols = math.ceil(n / rows)
+    local chipH = math.floor((rows == 1 and 70 or 66) * s)
+    local iconS = math.floor((rows == 1 and 26 or 22) * math.min(s, 1.3))
     local totalW = self.Main:GetWidth() - 24
-    local w = math.floor((totalW - gap * (n - 1)) / n)
+    local w = math.floor((totalW - gap * (cols - 1)) / cols)
+
     for k, chip in ipairs(shown) do
+        local r, c = math.floor((k - 1) / cols), (k - 1) % cols
         chip:ClearAllPoints()
-        chip:SetPoint("TOPLEFT", self.MidPanel, "TOPLEFT", (k - 1) * (w + gap), 0)
-        chip:SetSize(w, self.BuffH)
+        chip:SetPoint("TOPLEFT", self.MidPanel, "TOPLEFT", c * (w + gap), -r * (chipH + gap))
+        chip:SetSize(w, chipH)
         chip.status:SetWidth(w - 4)
+        chip.icon:SetSize(iconS, iconS)
         chip:Show()
     end
+    self.MidPanel:SetHeight(rows * chipH + (rows - 1) * gap)
 end
 
 function UI:LayoutSegments()
@@ -1165,7 +1332,7 @@ function UI:Update()
     local mPct = StepEngine:GetMentorPercent()
     self.Buffs[4].visible = true
     SetBuff(self.Buffs[4], "Interface\\Icons\\achievement_explore_argus",
-        mPct > 0 and ("+" .. mPct .. "%") or "–",
+        mPct > 0 and ("+" .. mPct .. "%") or "-",
         mPct > 0 and L["ACTIVE"] or L["NO"], mPct > 0 and "active" or "off")
 
     local dmfActive = StepEngine:IsDarkmoonActive()
@@ -1175,6 +1342,49 @@ function UI:Update()
         SetBuff(self.Buffs[5], 237554, "+10%", b5 and L["ACTIVE"] or L["NO"], b5 and "active" or "off")
     else
         SetBuff(self.Buffs[5], 237554, "+10%", L["CLOSED"], "closed")
+    end
+
+    -- seasonal event (+10%, upgradeable to +20% via quest buff)
+    local evBase = StepEngine:HasAura(EVENT.baseSpell)
+    local evUp = StepEngine:HasAura(EVENT.upgradeSpell)
+    self.Buffs[6].visible = evBase or evUp or IsEventWindow()
+    if evBase and evUp then
+        SetBuff(self.Buffs[6], EVENT.icon, "+20%", L["ACTIVE"], "active")
+    elseif evBase or evUp then
+        SetBuff(self.Buffs[6], EVENT.icon, "+10%", evBase and (Hex(COL.warn) .. L["UPGRADE"] .. "|r") or L["ACTIVE"], "item")
+    else
+        SetBuff(self.Buffs[6], EVENT.icon, "+10%", L["NO"], "off")
+    end
+
+    -- Knowledge of Timeways (+5/10/15%, upgradeable) -> Mastery of Timeways (+30%)
+    local tw = self.Buffs[7]
+    local twMastery = StepEngine:HasAura(StepEngine.Spells.Mastery)
+    local twFound, twStacks = StepEngine:GetAuraStacks(StepEngine.Spells.Timeways)
+    tw.visible = twMastery or twFound or (RealmDateNumber() <= TIMEWAYS.endDate)
+    if twMastery then
+        tw.info = { mode = "mastery", pct = 30 }
+        SetBuff(tw, TIMEWAYS.masteryIcon, "+30%", L["ACTIVE"], "active")
+    elseif twFound then
+        local pct = TIMEWAYS.levels[math.min(twStacks, 3)]
+        tw.info = { mode = "tw", pct = pct, stacks = twStacks }
+        SetBuff(tw, TIMEWAYS.icon, "+" .. pct .. "%", Hex(COL.warn) .. L["UPGRADE"] .. "|r", "item")
+    else
+        tw.info = { mode = "none", pct = TIMEWAYS.levels[0] }
+        SetBuff(tw, TIMEWAYS.icon, "+" .. TIMEWAYS.levels[0] .. "%", L["NO"], "off")
+    end
+
+    -- Surge of Storied Wisdom (+10%, 4 achievement-linked items)
+    local sw = self.Buffs[8]
+    local swActive = StepEngine:HasAura(StepEngine.Spells.Storied)
+    local swCount = StepEngine:GetStoriedCount()
+    sw.visible = true
+    sw.info = { count = swCount }
+    if swActive then
+        SetBuff(sw, STORIED_ICON, "+10%", L["ACTIVE"], "active")
+    elseif swCount > 0 then
+        SetBuff(sw, STORIED_ICON, "+10%", L["HAS_ITEM"], "item")
+    else
+        SetBuff(sw, STORIED_ICON, "+10%", L["NO"], "off")
     end
     self:LayoutBuffs()
 
