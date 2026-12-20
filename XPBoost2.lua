@@ -533,7 +533,7 @@ local ROUTE_STEPS = {
 local FONT   = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"   -- locale-aware (Cyrillic etc.)
 local WHITE  = "Interface\\Buttons\\WHITE8x8"
 local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
-local VERSION = "v1.9.0"
+local VERSION = "v1.10.0"
 
 local COL = {
     bg      = { 0.055, 0.062, 0.085 },
@@ -772,6 +772,15 @@ function UI:Construct()
         UI:ApplyTheme()
     end)
     self.OpacGlyph = glyph
+
+    -- player faction (coloured dot + localized name)
+    local facText = self:Text(header, 10, COL.muted)
+    facText:SetPoint("RIGHT", opacBtn, "LEFT", -10, 0)
+    local facDot = header:CreateTexture(nil, "ARTWORK")
+    facDot:SetSize(8, 8)
+    facDot:SetPoint("RIGHT", facText, "LEFT", -5, 0)
+    facDot:SetTexture(WHITE); facDot:SetMask(CIRCLE)
+    self.FactionText, self.FactionDot = facText, facDot
 
     ---------------- hero (level + XP bar) ----------------
     local hero = CreateFrame("Frame", nil, frame)
@@ -1261,11 +1270,30 @@ end
 ---------------------------------------------------------
 -- DATA UPDATE
 ---------------------------------------------------------
+local FACTION_COLOR = { Alliance = { 0.30, 0.55, 1.00 }, Horde = { 0.90, 0.28, 0.28 } }
+
+function UI:UpdateFaction()
+    local en, loc = UnitFactionGroup("player")
+    local name = loc or en
+    if not name or name == "" then
+        self.FactionText:SetText(""); self.FactionDot:Hide()
+        return
+    end
+    local c = FACTION_COLOR[en] or COL.muted
+    self.FactionDot:SetVertexColor(c[1], c[2], c[3])
+    self.FactionDot:Show()
+    self.FactionText:SetTextColor(c[1], c[2], c[3])
+    self.FactionText:SetText(name)
+end
+
 local BUFF_STATE = { active = COL.good, item = COL.warn, off = COL.bad, closed = COL.muted }
 
-local function SetBuff(chip, icon, pct, status, state)
+-- `lit` = the buff is actually on the player (icon in full colour); otherwise the icon is desaturated.
+-- Defaults to state == "active"; the "item" state (gold edge) is not lit unless the caller says so.
+local function SetBuff(chip, icon, pct, status, state, lit)
+    if lit == nil then lit = (state == "active") end
     chip.icon:SetTexture(icon)
-    chip.icon:SetDesaturated(state == "off" or state == "closed")
+    chip.icon:SetDesaturated(not lit)
     chip.pct:SetText(pct)
     chip.status:SetText(status)
     local c = BUFF_STATE[state]
@@ -1276,6 +1304,7 @@ function UI:Update()
     if not self.Main or not self.Main:IsShown() then return end
     self:ApplyTheme()
     self:ApplyScale(self.Main:GetWidth(), self.Main:GetHeight())
+    self:UpdateFaction()
 
     -- level & XP
     local lvl = UnitLevel("player")
@@ -1335,13 +1364,12 @@ function UI:Update()
         mPct > 0 and ("+" .. mPct .. "%") or "-",
         mPct > 0 and L["ACTIVE"] or L["NO"], mPct > 0 and "active" or "off")
 
+    -- Darkmoon Faire: shown only while the faire is running; dimmed until the buff is on the player
     local dmfActive = StepEngine:IsDarkmoonActive()
     local b5 = StepEngine:HasAura(StepEngine.Spells.DMF)
-    self.Buffs[5].visible = true
+    self.Buffs[5].visible = dmfActive
     if dmfActive then
         SetBuff(self.Buffs[5], 237554, "+10%", b5 and L["ACTIVE"] or L["NO"], b5 and "active" or "off")
-    else
-        SetBuff(self.Buffs[5], 237554, "+10%", L["CLOSED"], "closed")
     end
 
     -- seasonal event (+10%, upgradeable to +20% via quest buff)
@@ -1351,7 +1379,7 @@ function UI:Update()
     if evBase and evUp then
         SetBuff(self.Buffs[6], EVENT.icon, "+20%", L["ACTIVE"], "active")
     elseif evBase or evUp then
-        SetBuff(self.Buffs[6], EVENT.icon, "+10%", evBase and (Hex(COL.warn) .. L["UPGRADE"] .. "|r") or L["ACTIVE"], "item")
+        SetBuff(self.Buffs[6], EVENT.icon, "+10%", evBase and (Hex(COL.warn) .. L["UPGRADE"] .. "|r") or L["ACTIVE"], "item", true)
     else
         SetBuff(self.Buffs[6], EVENT.icon, "+10%", L["NO"], "off")
     end
@@ -1367,7 +1395,7 @@ function UI:Update()
     elseif twFound then
         local pct = TIMEWAYS.levels[math.min(twStacks, 3)]
         tw.info = { mode = "tw", pct = pct, stacks = twStacks }
-        SetBuff(tw, TIMEWAYS.icon, "+" .. pct .. "%", Hex(COL.warn) .. L["UPGRADE"] .. "|r", "item")
+        SetBuff(tw, TIMEWAYS.icon, "+" .. pct .. "%", Hex(COL.warn) .. L["UPGRADE"] .. "|r", "item", true)
     else
         tw.info = { mode = "none", pct = TIMEWAYS.levels[0] }
         SetBuff(tw, TIMEWAYS.icon, "+" .. TIMEWAYS.levels[0] .. "%", L["NO"], "off")
